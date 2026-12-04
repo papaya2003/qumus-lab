@@ -41,7 +41,11 @@ def test_the_ring_is_configured_as_agreed(pcfg):
     pts = pcfg["points"]["arm_left"]
     assert [pts[n]["xyz"] for n in RING] == [[-163, 163, 95], [-88, 212, 95], [0, 230, 95], [88, 212, 95],
                                             [163, 163, 95]]
-    assert route.config(pcfg, "arm_right") is None  # the stacking arm keeps its v1 moves
+    right = route.config(pcfg, "arm_right")
+    assert right["ring"] == RING and right["ring_z"] == 140 and right["source"] == "operator"
+    right_pts = pcfg["points"]["arm_right"]
+    assert [right_pts[n]["xyz"][:2] for n in RING] == [pts[n]["xyz"][:2] for n in RING]
+    assert all(right_pts[n]["source"] == "operator" for n in RING)
 
 
 def test_left_board_to_stage_goes_up_round_the_ring_and_down_slowly(pcfg):

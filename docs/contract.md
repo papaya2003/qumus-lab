@@ -120,9 +120,10 @@ Both modules:
 | `read` | `device` | A | query one device |
 | `home_query` | | A | which devices know their position (never homes) |
 | `capture` | `camera` | A | one picture, returns `image_id` |
-| `go_to_point` | `point` (`<device>.<name>` from points.yaml) | M | move to a named point; real mode needs `source: measured` |
+| `go_to_point` | `point` (`<device>.<name>` from points.yaml) | M | move to a named point; real mode needs `source: measured`. Both arms use the configured travel-ring strategy: lift clear of the starting surface, retract to the ring, walk its waypoints, approach the destination and lower vertically. Their XY rings match (about 230 mm radius); left ring Z95, operator-specified right ring Z140. Right-arm ring reach and clearance still require bench verification. |
 | `jog` | `device, axis, mm` | M L | small relative move, capped (arm/stage/gantry 0.5 mm, stamp 0.1 mm, focus 0.05 mm) |
 | `move_axis` | `device, axis, target` | M L | [Q] one axis to a typed position (mm; focus um), no distance cap for arm, stage, gantry and stamp rail since 2026-11-13 (stamp x/y 1 mm, focus 500 um; axis ranges still apply); stamp z and arm z down keep the jog cap while the arm's `min_z_mm` is unknown |
+| `move_xyz` | `device, x, y, z` | M L | [Q] one coordinated arm target in mm, sent as one G-code move; uses the same per-axis caps and minimum Z check as `move_axis`. No automatic lift or detour; named-point travel routes remain on `go_to_point`. |
 | `arm_suction` | `device, on` | | arm nozzle suction (v1 M888 P2 + M1000 / M1003) |
 | `rotate_nozzle` | `device, deg` | M | arm nozzle rotation (v1 M2101) |
 | `set_switch` | `device, on, auto_off_s?` | L | relay on/off; `on` turns itself off after <= 10 s |

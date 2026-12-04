@@ -13,7 +13,8 @@ the page). Heater curves are in `l3-later.csv` (needs the operator's OK). Measur
 去实验室量的时候用 [`l3-plan.html`](l3-plan.html)：浏览器直接打开，分 5 轮，每轮一页，填完点“复制填好的读数”发给 Claude。
 在 claude.ai 上打开同一个页面时，读数会自动存到云端，Claude 能直接读到。
 
-表格 [`l3-measurements.csv`](l3-measurements.csv)（UTF-8，Excel 可直接打开）和页面是同一份内容，一共 94 行。
+表格 [`l3-measurements.csv`](l3-measurements.csv)（UTF-8，Excel 可直接打开）和页面是同一份内容，一共 98 行。
+右臂新增同半径中转圈（约 230 mm，Z140），按 2026-12-04 操作员指定记录；右臂各点的可达性和路径尚待逐点验证。
 
 ## 每一列
 
