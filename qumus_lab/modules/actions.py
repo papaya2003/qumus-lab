@@ -240,6 +240,21 @@ def move_axis(ctx: ActionContext, p: dict) -> dict:
     raise Rejected(f"cannot move {dev.id}")
 
 
+def move_xyz(ctx: ActionContext, p: dict) -> dict:
+    """Send one coordinated arm target after checking every axis against the same fresh pose."""
+    dev = ctx.device(p["device"], ("arm",))
+    pose = dev.read()
+    for axis in ("x", "y", "z"):
+        cur = pose.get(f"{axis}_mm")
+        if cur is None:
+            raise Rejected(f"{dev.id}.{axis} position unknown; cannot move to a target")
+        ctx.gate.check_target_move(dev.kind, dev.id, axis, float(cur), p[axis])
+    ctx.gate.check_arm_z(dev.id, p["z"])
+    ctx.check()
+    feed = ctx.gate.debug_feed(dev.id, dev.kind, float(ctx.gate.probe.get("jog_feed_mm_min", 300)))
+    return dev.move_to(p["x"], p["y"], p["z"], feed)
+
+
 def arm_suction(ctx: ActionContext, p: dict) -> dict:
     dev = ctx.device(p["device"], ("arm",))
     dev.set_vacuum(bool(p["on"]))
@@ -370,6 +385,13 @@ def pre_set_switch(m: Module, p: dict) -> None:
         m.gate.switch_auto_off(True, p.get("auto_off_s"))
 
 
+def pre_move_xyz(m: Module, p: dict) -> None:
+    dev = _dev(m, p["device"])
+    if dev.kind != "arm":
+        raise Rejected(f"{dev.id} ({dev.kind}) is not an arm")
+    m.gate.check_arm_z(dev.id, p["z"])
+
+
 def pre_heat(m: Module, p: dict) -> None:
     dev = _dev(m, p["device"])
     m.gate.check_heat(dev, dev.id, float(p["target_c"]), float(p["timeout_s"]), p.get("volts"))
@@ -401,6 +423,11 @@ def register_common(m: Module) -> None:
                  description="Move one axis to a typed position (mm; focus: um). No distance cap for arm, stage, gantry, "
                              "stamp rail; stamp x/y 1 mm, focus 500 um; stamp z and arm z down keep the jog cap."))
     if of(("arm",)):
+        m.add(Action("move_xyz", move_xyz, {"device": {"type": "string", "enum": of(("arm",))},
+                                          **{a: {"type": "number", "unit": "mm"} for a in ("x", "y", "z")}},
+                     ("device", "x", "y", "z"), motion=True, local_only=True, precheck=pre_move_xyz,
+                     description="Move the arm to one coordinated XYZ target (mm). Uses the same per-axis caps "
+                                 "and minimum Z checks as move_axis; no automatic route or lift."))
         m.add(Action("arm_suction", arm_suction, {"device": {"type": "string", "enum": of(("arm",))},
                                                   "on": {"type": "boolean"}}, ("device", "on"),
                      description="Arm nozzle suction on/off (v1 M888 P2 + M1000/M1003)."))
