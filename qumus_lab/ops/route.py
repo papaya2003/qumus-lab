@@ -1,4 +1,8 @@
-"""Arm travel routes: lift straight up, go round the travel ring, go down straight (operator decision 2026-11-14).
+"""Arm travel routes: lift before lateral travel, then lower vertically at the destination.
+
+The right arm uses the operator's clearance_z (2026-12-04): finish a vertical lift at the current XY,
+traverse at or above that height, then descend at the target XY. It must not approach a low board slot
+diagonally from the high sample stage. The clearance is configuration data, not a measured coordinate.
 
 The left arm can not pass over the tape (it stands tall beside the exfoliation stage), so it travels on a ring of
 named points close to its base (``routes:`` in config/points.yaml): high (ring z) and at about the shortest radius
@@ -40,7 +44,7 @@ class Step(NamedTuple):
 
 
 def config(points_cfg: dict, arm_id: str) -> dict | None:
-    """The arm's route config (points.yaml ``routes.<arm>``), or None when the arm has no ring."""
+    """The arm's ring or clearance config, or None when no route is configured."""
     return ((points_cfg or {}).get("routes") or {}).get(arm_id)
 
 
@@ -93,6 +97,35 @@ def _ring_walk(cfg: dict, a: str, b: str) -> list[str]:
     return ring[i:j + 1] if i <= j else list(reversed(ring[j:i + 1]))
 
 
+def _clearance_plan(cfg: dict, points: dict, pose: dict, target: str, dx: float, dy: float,
+                    stop_above: bool) -> list[Step]:
+    """All lateral travel has constant Z; never combine an unfinished lift/descent with XY."""
+    if any(pose.get(a) is None or not math.isfinite(float(pose[a])) for a in "xyz"):
+        raise Rejected("the arm position is unknown: press Read first")
+    if target not in points:
+        raise Rejected(f"unknown point {target}")
+    px, py, pz = (float(pose[a]) for a in "xyz")
+    tx, ty, tz = _xyz(points[target])
+    tx, ty = tx + dx, ty + dy
+    az = float(points[target].get("approach_z", tz))
+    clearance = float(cfg["clearance_z"])
+    if not all(math.isfinite(v) for v in (tx, ty, tz, az, clearance)) or az < tz:
+        raise Rejected("invalid arm clearance or approach height")
+    end_z = az if stop_above else tz
+    if (px, py) == (tx, ty):
+        return [] if pz == end_z else [Step(tx, ty, end_z, True, target, "lift" if end_z > pz else "down")]
+    travel_z = max(clearance, pz, az, tz)
+    steps = []
+    if pz < travel_z:
+        steps.append(Step(px, py, travel_z, True, "", "lift"))
+    steps.append(Step(tx, ty, travel_z, False, target, "across"))
+    if az < travel_z:
+        steps.append(Step(tx, ty, az, True, target, "above"))
+    if not stop_above and tz < az:
+        steps.append(Step(tx, ty, tz, True, target, "down"))
+    return steps
+
+
 def plan(points_cfg: dict, arm_id: str, pose: dict, target: str, *, dx: float = 0.0, dy: float = 0.0,
          stop_above: bool = False) -> list[Step]:
     """Steps from ``pose`` to the named point ``target`` (+ dx, dy). ``stop_above`` ends at the target's approach
@@ -101,6 +134,8 @@ def plan(points_cfg: dict, arm_id: str, pose: dict, target: str, *, dx: float = 
     if cfg is None:
         raise Rejected(f"{arm_id} has no travel route (routes in config/points.yaml)")
     points = points_cfg["points"][arm_id]
+    if "clearance_z" in cfg:
+        return _clearance_plan(cfg, points, pose, target, dx, dy, stop_above)
     ring_z = float(cfg["ring_z"])
     if target not in points:
         raise Rejected(f"unknown point {arm_id}.{target}")

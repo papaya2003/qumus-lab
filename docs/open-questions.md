@@ -92,6 +92,13 @@ Found in the 11-08 safety self-review and not changed (see `tests/test_fault_inj
 
 ## L4-L6 (11-10, demo only)
 
+- **Right-arm stage clearance (2026-12-04).** The operator reported that a `stage_chip` to `right_chip_*`
+  named move hit the stage without visible damage and confirmed the arm was stationary. Z140 is above
+  the stage; the operator requested Z150 (10 mm more), with the vertical lift completed before XY.
+  `routes.arm_right.clearance_z` records this as `source: operator`, not `measured`. Named moves and
+  right-arm L4 transfers now plan separate lift, horizontal travel and vertical descent. Physical
+  verification of the revised route remains open; the stage's geometric collision envelope is unknown.
+
 - Image direction and optical centre (stage +x moves the picture which way? which pixel is the axis?).
   `ops/stacking.py IMAGE_SIGN`, L3 row `microscope_camera.centre`.
 - Did v1's 10x use 0.365 um/px (code) or 5x/2? The port assumes 5x/2 = 0.365.

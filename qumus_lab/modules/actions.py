@@ -104,10 +104,11 @@ def _prepare_go_to_point(ctx: ActionContext, p: dict):
     pt = ctx.gate.check_point(dev_id, name)
     dev = ctx.device(dev_id)
     if dev.kind == "arm" and route.config(ctx.gate.config.points, dev_id) is not None:
-        # an arm with a travel ring goes up, round the ring and down (ops/route.py), never straight across
+        # Named arm moves follow their ring or lift/traverse/lower clearance plan.
         feed = ctx.gate.debug_feed(dev_id, "arm", ctx.gate.arm_feed(dev_id))
-        for ring_pt in route.config(ctx.gate.config.points, dev_id)["ring"]:
+        for ring_pt in route.config(ctx.gate.config.points, dev_id).get("ring", []):
             ctx.gate.check_point(dev_id, ring_pt)
+        dev.read()  # Plan from a fresh instrument reading, not a stale cached pose.
         steps = route.plan(ctx.gate.config.points, dev_id, dict(dev.pose), name)
         for s in steps:
             ctx.gate.check_arm_z(dev_id, s.z)
@@ -412,7 +413,8 @@ def register_common(m: Module) -> None:
     m.add(Action("home_query", home_query, any_client=True, concurrent=True,
                  description="Report which devices know their position. Query only: never homes or moves."))
     m.add(Action("go_to_point", go_to_point, {"point": {"type": "string", "enum": points}}, ("point",), motion=True, precheck=pre_go_to_point,
-                 description="Move a device to a named point from config/points.yaml (real mode: measured points only)."))
+                 description="Move a device to a named point from config/points.yaml (real mode: measured points only). "
+                             "Arms follow their configured travel ring or lift/XY/lower clearance route."))
     m.add(Action("jog", jog, {"device": {"type": "string", "enum": of(MOVERS)},
                               "axis": {"type": "string"}, "mm": {"type": "number"}},
                  ("device", "axis", "mm"), motion=True, local_only=True, precheck=pre_jog,

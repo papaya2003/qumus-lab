@@ -120,7 +120,7 @@ Both modules:
 | `read` | `device` | A | query one device |
 | `home_query` | | A | which devices know their position (never homes) |
 | `capture` | `camera` | A | one picture, returns `image_id` |
-| `go_to_point` | `point` (`<device>.<name>` from points.yaml) | M | move to a named point; real mode needs `source: measured` |
+| `go_to_point` | `point` (`<device>.<name>` from points.yaml) | M | move to a named point; real mode needs `source: measured`. Left arm follows its travel ring; right arm lifts at its current XY to at least Z150 before lateral travel, then lowers vertically at the target XY (operator-set clearance, 2026-12-04). |
 | `jog` | `device, axis, mm` | M L | small relative move, capped (arm/stage/gantry 0.5 mm, stamp 0.1 mm, focus 0.05 mm) |
 | `move_axis` | `device, axis, target` | M L | [Q] one axis to a typed position (mm; focus um), no distance cap for arm, stage, gantry and stamp rail since 2026-11-13 (stamp x/y 1 mm, focus 500 um; axis ranges still apply); stamp z and arm z down keep the jog cap while the arm's `min_z_mm` is unknown |
 | `move_xyz` | `device, x, y, z` | M L | [Q] one coordinated arm target in mm, sent as one G-code move; uses the same per-axis caps and minimum Z check as `move_axis`. No automatic lift or detour; named-point travel routes remain on `go_to_point`. |

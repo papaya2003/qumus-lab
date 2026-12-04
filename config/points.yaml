@@ -45,6 +45,12 @@ zones:
 #   start, walk the ring point by point to the ring point serving the target, go above the target, straight down.
 # Same area (one board, or the stage): lift, move across at the approach height, go down. Ops and go_to_point use it.
 routes:
+  arm_right:
+    # Operator request 2026-12-04 after a diagonal stage-to-board move hit the stage:
+    # Z140 clears the stage; use 10 mm more and finish the vertical lift before moving XY.
+    clearance_z: 150
+    source: operator
+    date: "2026-12-04"
   arm_left:
     ring_z: 95
     ring: [travel_L, travel_L1, park, travel_R1, travel_R]   # in order, left board side -> middle board side

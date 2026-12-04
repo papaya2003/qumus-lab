@@ -107,7 +107,7 @@ def rotate(ctx: ActionContext, arm_id: str, deg: float) -> None:
 
 def park(ctx: ActionContext, arm_id: str) -> dict:
     """v1 home_to_exfoliation_stage (X0 Y220 Z95) / home_to_search_stage (X0 Y260 Z140), G0 F5000. An arm with a
-    travel ring (routes in points.yaml) goes there along the ring instead of in one straight move."""
+    configured route (points.yaml) lifts first and follows that route instead of one diagonal move."""
     if route.config(ctx.gate.config.points, arm_id) is not None:
         return route_to(ctx, arm_id, "park")
     return move_point(ctx, arm_id, "park")
@@ -115,10 +115,11 @@ def park(ctx: ActionContext, arm_id: str) -> dict:
 
 def route_to(ctx: ActionContext, arm_id: str, point: str, *, dx: float = 0.0, dy: float = 0.0,
              stop_above: bool = False, at_ring=None) -> dict:
-    """Go to a named point along the arm's travel route (ops/route.py): straight up, round the ring, straight down.
+    """Go to a named point along the arm's configured ring or clearance-height route (ops/route.py).
     ``at_ring`` = {ring point: callable} runs when the arm reaches that ring point (e.g. the nozzle turn at park).
     Every ring point is gate-checked like any named point. Returns the last move's snapshot."""
     dev = arm(ctx, arm_id)
+    dev.read()
     for name in (route.config(ctx.gate.config.points, arm_id) or {}).get("ring", []):
         ctx.gate.check_point(arm_id, name)
     ctx.gate.check_point(arm_id, point)
