@@ -79,6 +79,7 @@ const onOff = (v) => (v ? "on" : "off");
 function cmdText(action, p = {}) {
   switch (action) {
     case "move_axis": return `move ${p.axis} to ${p.target}`;
+    case "move_xyz": return `move XYZ to ${p.x}, ${p.y}, ${p.z}`;
     case "jog": return `${p.axis} ${p.mm > 0 ? "+" : ""}${p.mm}`;
     case "go_to_point": return `go to ${String(p.point || "").split(".").pop()}`;
     case "rotate_nozzle": return `turn nozzle ${p.deg > 0 ? "+" : ""}${p.deg}°`;
@@ -99,7 +100,7 @@ function cmdText(action, p = {}) {
 }
 
 // a command's name without its parameters (events "done" lines, status bar for other clients' commands)
-const ACTION_NAMES = { move_axis: "move", go_to_point: "go to point", rotate_nozzle: "nozzle turn", arm_suction: "suction",
+const ACTION_NAMES = { move_axis: "move", move_xyz: "move XYZ", go_to_point: "go to point", rotate_nozzle: "nozzle turn", arm_suction: "suction",
   set_switch: "switch", gantry_power: "motors", heat: "heat", advance_tape: "tape feed", set_objective: "objective change",
   known_state: "switches set to a safe state" };
 const actName = (a) => ACTION_NAMES[a] || String(a || "command").replace(/_/g, " ");
@@ -343,7 +344,7 @@ function motionCard(mod, d) {
   const steps = devMode ? DEV_STEPS[d.kind] : STEPS[d.kind];
   const step = h("select", { "aria-label": `${d.id} step` }, steps.map((s) => h("option", { value: s }, d.kind === "focus" ? `${Math.round(s * 1000)} um` : `${s} mm`)));
   const help = "Type a value and press Enter (or Move) to go there; Esc puts the live value back. − / + steps once, hold to keep stepping."
-    + (d.kind === "arm" ? " Several edited axes move one after another: z up first, z down last." : " Several edited axes move one after another, top to bottom.");
+    + (d.kind === "arm" ? " Move sends one XYZ target; unedited axes keep their current coordinates. No automatic lift or detour: check the whole path." : " Several edited axes move one after another, top to bottom.");
   const estimated = h("span", { class: "pos__est", title: "counted from where it was at start-up, not read back from the motor", hidden: "" }, "estimated");
   const head = h("div", { class: "pos__head" }, h("span", {}, h("span", { class: "muted small hint", title: help }, `Position (${unit}) `, h("span", { class: "hint__i", "aria-hidden": "true" }, "?")), estimated));
   if (m.describe.commands.jog) head.append(h("label", {}, "step ", step));
@@ -402,9 +403,11 @@ function motionCard(mod, d) {
     el.append(h("div", { class: "axis axis--note" }, h("span", { class: "axis__name" }, "nozzle"), inp, rot, h("span"), now));
     rows.nozzle = { inp, now, nozzle: true };
   }
-  if (m.describe.commands.move_axis) {
-    const go = h("button", { type: "button", class: "primary sm", "data-action": "move_axis",
-      "data-tip": devMode ? "Move the edited axes (no distance cap in development mode; axis ranges still apply)" : "Move the edited axes" }, "Move");
+  const moveAction = d.kind === "arm" ? "move_xyz" : "move_axis";
+  if (m.describe.commands[moveAction]) {
+    const go = h("button", { type: "button", class: "primary sm", "data-action": moveAction,
+      "data-tip": d.kind === "arm" ? "Send one XYZ target; check the whole path, including any change in height"
+        : devMode ? "Move the edited axes (no distance cap in development mode; axis ranges still apply)" : "Move the edited axes" }, "Move");
     go.addEventListener("click", () => moveEdited(mod, ui));
     const reset = h("button", { type: "button", class: "sm", onclick: () => resetEdits(m, mod, ui) }, "Reset");
     ui.go = go;
@@ -453,13 +456,13 @@ function resetEdits(m, mod, ui) {
   renderMotion(m, mod, ui, m.state && m.state.devices[ui.id]);
 }
 
-/* Move every edited axis, one after another. Arm: z up first, other axes, z down last (no sweep while low; a
-   bigger arm z is higher). Other devices: which way their z points is not established, so z is moved on its
-   own; edited x / y / rail move in box order. */
+/* Arms send one coordinated XYZ target. Other devices: which way their z points is not established,
+   so z is moved on its own; edited x / y / rail move in box order. */
 async function moveEdited(mod, ui) {
   const m = modules[mod];
   if (ui.moving) return;  // a second Enter while the first moves does nothing
-  const g = canRun(m, "move_axis");
+  const action = ui.kind === "arm" ? "move_xyz" : "move_axis";
+  const g = canRun(m, action);
   if (!g.ok) { flash(mod, `move: ${g.why}`, "failed"); return; }
   const st = m.state && m.state.devices[ui.id];
   const plan = [];
@@ -471,19 +474,40 @@ async function moveEdited(mod, ui) {
     plan.push({ axis, target: t, cur });
   }
   if (!plan.length) { flash(mod, "type a new value in a position box first", "failed"); return; }
+  const xyz = {};
   if (ui.kind === "arm") {
-    const rank = (p) => (p.axis !== "z" ? 1 : (typeof p.cur === "number" && p.target >= p.cur ? 0 : 2));
-    plan.sort((a, b) => rank(a) - rank(b));
+    for (const axis of ["x", "y", "z"]) {
+      const edit = plan.find((p) => p.axis === axis);
+      const value = edit ? edit.target : st && st[axisKey(ui.kind, axis)];
+      if (typeof value !== "number" || !Number.isFinite(value)) {
+        flash(mod, `${ui.id}: ${axis} position unknown; read the arm before moving`, "failed"); return;
+      }
+      xyz[axis] = value;
+    }
   } else if (plan.length > 1 && plan.some((p) => p.axis === "z")) {
     flash(mod, `${ui.id}: move z on its own (which way is up is not established for this device)`, "failed");
     return;
   }
   const unit = axisUnit(ui.kind);
-  const text = plan.map((p) => `${p.axis} ${fmt(p.cur)} → ${p.target} ${unit}`).join(", ");
+  const text = ui.kind === "arm" ? `XYZ → ${xyz.x}, ${xyz.y}, ${xyz.z} mm in one move; check the whole path`
+    : plan.map((p) => `${p.axis} ${fmt(p.cur)} → ${p.target} ${unit}`).join(", ");
   if (!devMode && !confirm(`Move ${ui.id}: ${text}? Watch the instrument; STOP ALL is at the bottom.`)) return;
   ui.moving = true;
   if (ui.go) { ui.go.dataset.busy = "1"; ui.go.disabled = true; }
   try {
+    if (ui.kind === "arm") {
+      const r = await send(mod, action, { device: ui.id, ...xyz });
+      if (r.status !== 202) return;
+      const lc = await waitDone(mod, r.data.command_id, 180000);
+      if (!lc || lc.result !== "ok") {
+        flash(mod, `${ui.id} XYZ: ${lc ? lc.result + (lc.message ? ", " + lc.message : "") : "no answer"}`, "failed"); return;
+      }
+      for (const p of plan) {
+        const row = ui.rows[p.axis];
+        row.inp.classList.remove("dirty"); row.inp.value = "";
+      }
+      return;
+    }
     for (const p of plan) {
       const r = await send(mod, "move_axis", { device: ui.id, axis: p.axis, target: p.target });
       if (r.status !== 202) return;
