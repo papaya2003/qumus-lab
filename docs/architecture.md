@@ -74,12 +74,16 @@ Dracal CLI, and synthetic camera frames. The same emulators drive the tests.
 
 ## Lab state
 
-Named arm moves use `qumus_lab/ops/route.py`. The left arm follows its travel ring. The right arm uses
-`routes.arm_right.clearance_z` in `config/points.yaml` (operator-set Z150, 2026-12-04): lift vertically at
-the current XY, finish that move, traverse at or above the clearance, then lower vertically at the target.
-A higher starting Z is preserved during lateral travel. The same route is used when right-arm L4 flows
-leave the stage, approach a board, or park. Typed `move_xyz` remains a direct coordinated move; use
-`go_to_point` for the named-point clearance behavior. This is not a geometric collision detector.
+Named arm moves use the shared travel-ring planner in `qumus_lab/ops/route.py`. Both rings have the same
+XY waypoints (radius about 230 mm); the left uses Z95 and the right uses operator-selected Z140
+(2026-12-04). The right middle board is served by the negative-X ring end, and its right board by positive X.
+An arm lifts vertically to the starting surface's approach height before retracting to the ring. A higher
+departure height is retained until the ring XY is reached, then lowered vertically to ring height.
+It walks the intermediate ring points before approaching the target and lowering vertically. Nearby points
+in the same area can move across at their approach height. These right-arm ring points are operator
+settings, not bench measurements; their reach and physical clearance still require verification.
+Right-arm L4 transfers and parking use the same planner. Typed `move_xyz` remains a direct coordinated move.
+This is not a geometric collision detector. Legacy `clearance_z` profiles remain supported for compatibility.
 
 `runs/real-lab/qumus.db` (demo: `runs/demo/qumus.db`) holds the device, sample, event and zone tables;
 the services write it after every command. The middle-board occupancy lock lets one arm at a time into the

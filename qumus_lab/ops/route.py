@@ -1,8 +1,8 @@
 """Arm travel routes: lift before lateral travel, then lower vertically at the destination.
 
-The right arm uses the operator's clearance_z (2026-12-04): finish a vertical lift at the current XY,
-traverse at or above that height, then descend at the target XY. It must not approach a low board slot
-diagonally from the high sample stage. The clearance is configuration data, not a measured coordinate.
+Both arms use an operator-configured travel ring. The right arm shares the left arm's ~230 mm XY ring
+at its own Z140 (2026-12-04); the middle board is on its negative-X side and the right board on positive X.
+Right-arm ring reach and physical clearance remain unverified. Legacy clearance_z profiles remain supported.
 
 The left arm can not pass over the tape (it stands tall beside the exfoliation stage), so it travels on a ring of
 named points close to its base (``routes:`` in config/points.yaml): high (ring z) and at about the shortest radius
@@ -148,6 +148,7 @@ def plan(points_cfg: dict, arm_id: str, pose: dict, target: str, *, dx: float = 
 
     kind, here = where(cfg, points, pose)
     px, py, pz = float(pose["x"]), float(pose["y"]), float(pose["z"])
+    departure_z = pz
     steps: list[Step] = []
 
     if kind == "point":
@@ -157,23 +158,30 @@ def plan(points_cfg: dict, arm_id: str, pose: dict, target: str, *, dx: float = 
         h_slow = _is_slow(cfg, here)
         if s_ring == t_ring and not t_is_ring:
             # same area (one board, or the stage): lift, across at the higher approach height, down
-            across = max(leave_z, t_az)
+            across = max(pz, leave_z, t_az)
             if pz < across - 1e-6:
                 steps.append(Step(px, py, across, h_slow, "", "lift"))
             steps.append(Step(tx, ty, across, False, target, "across"))
-            if not stop_above and abs(tz - across) > 1e-6:
-                steps.append(Step(tx, ty, tz, t_slow, target, "down"))
+            end_z = t_az if stop_above else tz
+            if abs(end_z - across) > 1e-6:
+                steps.append(Step(tx, ty, end_z, t_slow, target, "above" if stop_above else "down"))
             return steps
         if pz < leave_z - 1e-6:
             steps.append(Step(px, py, leave_z, h_slow, "", "lift"))
+        departure_z = max(pz, leave_z)
     else:
         s_ring = here
         if pz < ring_z - 1e-6:
             steps.append(Step(px, py, ring_z, False, "", "lift"))
+        departure_z = max(pz, ring_z)
 
-    for name in _ring_walk(cfg, s_ring, t_ring):
+    for index, name in enumerate(_ring_walk(cfg, s_ring, t_ring)):
         x, y, _ = _xyz(points[name])
-        steps.append(Step(x, y, ring_z, False, name, "ring"))
+        above_ring = index == 0 and departure_z > ring_z + 1e-6
+        if above_ring and (px, py) != (x, y):
+            # Retract at the departure height; lower only after reaching the ring XY.
+            steps.append(Step(x, y, departure_z, False, name, "above"))
+        steps.append(Step(x, y, ring_z, above_ring, name, "ring"))
     if t_is_ring:
         if abs(tz - ring_z) > 1e-6:
             steps.append(Step(tx, ty, tz, False, target, "down"))

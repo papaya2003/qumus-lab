@@ -4,7 +4,20 @@ from __future__ import annotations
 
 import pytest
 
+from qumus_lab.launcher import build_stack
+
 from .conftest import wait_done
+
+
+@pytest.fixture
+def stack(cfg):
+    """Keep coverage of the legacy clearance profile as production switches to a ring."""
+    cfg.points["routes"]["arm_right"] = {"clearance_z": 150, "source": "operator"}
+    cfg.points["points"]["arm_right"]["park"]["xyz"] = [0, 260, 140]
+    lab = build_stack(cfg, demo=True, demo_speed=50)
+    yield lab
+    lab.safe_state("test teardown")
+    lab.close()
 
 
 def _place_simulated_arm(arm, xyz):
