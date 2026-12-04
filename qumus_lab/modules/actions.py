@@ -36,6 +36,13 @@ def read_one(ctx: ActionContext, p: dict) -> dict:
     return {p["device"]: dev.read()}
 
 
+def reconnect_arm(ctx: ActionContext, p: dict) -> dict:
+    # Recovery must also work when the normal connected-device lookup would refuse the port.
+    pre_reconnect_arm(ctx.module, p)
+    ctx.check()
+    return ctx.module.devices[p["device"]].reconnect()
+
+
 def home_query(ctx: ActionContext, p: dict) -> dict:
     """Query only: which devices know their position. Never moves or homes anything."""
     out = {}
@@ -393,6 +400,16 @@ def pre_move_xyz(m: Module, p: dict) -> None:
     m.gate.check_arm_z(dev.id, p["z"])
 
 
+def pre_reconnect_arm(m: Module, p: dict) -> None:
+    dev = _dev(m, p["device"])
+    if dev.kind != "arm":
+        raise Rejected(f"{dev.id} is not an arm")
+    if not p["confirmed_stopped"]:
+        raise Rejected("Confirm motors re-enabled, arm stationary and sample secured before reconnecting", 409)
+    if dev.moving:
+        raise Rejected(f"{dev.id} is moving; cannot reconnect", 409)
+
+
 def pre_heat(m: Module, p: dict) -> None:
     dev = _dev(m, p["device"])
     m.gate.check_heat(dev, dev.id, float(p["target_c"]), float(p["timeout_s"]), p.get("volts"))
@@ -425,6 +442,12 @@ def register_common(m: Module) -> None:
                  description="Move one axis to a typed position (mm; focus: um). No distance cap for arm, stage, gantry, "
                              "stamp rail; stamp x/y 1 mm, focus 500 um; stamp z and arm z down keep the jog cap."))
     if of(("arm",)):
+        m.add(Action("reconnect_arm", reconnect_arm,
+                     {"device": {"type": "string", "enum": of(("arm",))},
+                      "confirmed_stopped": {"type": "boolean"}}, ("device", "confirmed_stopped"),
+                     local_only=True, any_client=True, allowed_when_locked=True, precheck=pre_reconnect_arm,
+                     description="After operator confirmation, reopen one arm port and read its position only. "
+                                 "No motor enable, homing, switching or movement. Existing fault locks remain."))
         m.add(Action("move_xyz", move_xyz, {"device": {"type": "string", "enum": of(("arm",))},
                                           **{a: {"type": "number", "unit": "mm"} for a in ("x", "y", "z")}},
                      ("device", "x", "y", "z"), motion=True, local_only=True, precheck=pre_move_xyz,

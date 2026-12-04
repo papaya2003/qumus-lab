@@ -59,28 +59,64 @@ class GcodeArm(Device):
     # --- link ----------------------------------------------------------
     def connect(self) -> None:
         with self._lock:
-            self.ser = self.factory.open(self.spec)
-            if self.open_settle_s > 0:
-                time.sleep(self.open_settle_s)  # opening may reset the board (DTR); v1 waited 2 s
-            try:
-                self.boot_banner = self.ser.read_all().decode(errors="ignore") if hasattr(self.ser, "read_all") else ""
-            except Exception:
-                self.boot_banner = ""
-            self.ser.reset_input_buffer()
-            self.connected = True
+            self.connected = self.pose_trusted = False
+            self.pose = dict.fromkeys("xyz")
+            self.vacuum_on = None
             self._modes_sent = False
             self.nozzle_turned_deg = self.nozzle_since_pick_deg = 0.0
-            self.read()
+            try:
+                self.ser = self.factory.open(self.spec)
+                if self.open_settle_s > 0:
+                    time.sleep(self.open_settle_s)  # opening may reset the board (DTR); v1 waited 2 s
+                self.boot_banner = self.ser.read_all().decode(errors="ignore") if hasattr(self.ser, "read_all") else ""
+                self.ser.reset_input_buffer()
+                self.connected = True
+                self.read()
+            except (OSError, NoReply) as exc:
+                self._link_failed(exc)
+                raise NoReply(f"{self.id}: connection could not be verified ({exc})") from exc
             # A reset board reports X0 Y0 Z0 or prints a banner: its position is not trustworthy.
             p = self.pose
             reset_like = bool(BOOT_RE.search(self.boot_banner)) or (p["x"] == 0 and p["y"] == 0 and p["z"] == 0)
             self.pose_trusted = not reset_like and p["x"] is not None
+            self.last_error = None
 
     def close(self) -> None:
         with self._lock:
-            if self.ser is not None:
-                self.ser.close()
-            self.connected = False
+            port, self.ser = self.ser, None
+            self.connected = self.pose_trusted = False
+            try:
+                if port is not None:
+                    port.close()
+            finally:
+                self.pose = dict.fromkeys("xyz")
+
+    def _link_failed(self, exc: Exception) -> None:
+        """Invalidate cached state and dispose the failed handle; never reopen or resend here."""
+        self.last_error = f"{type(exc).__name__}: {exc}"
+        self.vacuum_on = None
+        self.last_read_unix = None
+        try:
+            self.close()
+        except OSError as close_error:
+            self.last_error += f"; close failed: {close_error}"
+
+    def reconnect(self) -> dict:
+        """Operator-requested close/open/M114 only. No motor enable, home, switch or motion."""
+        with self._lock:
+            if self.moving:
+                raise Refused(f"{self.id}: cannot reconnect while moving")
+            try:
+                self.close()
+            except OSError as exc:
+                self._link_failed(exc)
+                raise NoReply(f"{self.id}: could not close the old serial handle ({exc})") from exc
+            self.connect()
+            if not self.pose_trusted:
+                exc = NoReply(f"{self.id}: controller reset detected; verify the physical reference before recovery")
+                self._link_failed(exc)
+                raise exc
+            return self.snapshot()
 
     def _write_line(self, cmd: str) -> None:
         self.ser.reset_input_buffer()
@@ -110,11 +146,15 @@ class GcodeArm(Device):
         with self._lock:
             if cmd.split(" ", 1)[0].upper() in ("G0", "G1", "G2", "G3", "G28"):
                 self.check_not_stopped()
-            self._write_line(cmd)
-            if cmd.strip().upper().startswith(NO_OK_PREFIXES):
-                return ""
             try:
+                self._write_line(cmd)
+                if cmd.strip().upper().startswith(NO_OK_PREFIXES):
+                    return ""
                 return self._wait_ok(timeout_s or self.reply_timeout_s)
+            except OSError as exc:
+                self._link_failed(exc)
+                error = OutcomeUnknown if actuating else NoReply
+                raise error(f"{self.id}: serial connection lost during {cmd!r}; command not retried ({exc})") from exc
             except NoReply as exc:
                 if actuating:
                     raise OutcomeUnknown(f"{exc} after {cmd!r}") from exc
@@ -124,22 +164,26 @@ class GcodeArm(Device):
     def read(self) -> dict:
         self.require_connected()
         with self._lock:
-            self.ser.reset_input_buffer()
-            self.ser.write(b"M114\r\n")
-            deadline = time.monotonic() + self.reply_timeout_s
-            got = None
-            while time.monotonic() < deadline:
-                if self.ser.in_waiting:
-                    line = self.ser.readline().decode(errors="ignore").strip()
-                    m = POSE_RE.search(line)
-                    if m:
-                        got = tuple(float(g) for g in m.groups())
-                    if OK_RE.search(line):
-                        break
-                else:
-                    time.sleep(0.005)
-            if got is None:
-                raise NoReply(f"{self.id}: M114 gave no position")
+            try:
+                self.ser.reset_input_buffer()
+                self.ser.write(b"M114\r\n")
+                deadline = time.monotonic() + self.reply_timeout_s
+                got = None
+                while time.monotonic() < deadline:
+                    if self.ser.in_waiting:
+                        line = self.ser.readline().decode(errors="ignore").strip()
+                        m = POSE_RE.search(line)
+                        if m:
+                            got = tuple(float(g) for g in m.groups())
+                        if OK_RE.search(line):
+                            break
+                    else:
+                        time.sleep(0.005)
+                if got is None:
+                    raise NoReply(f"{self.id}: M114 gave no position")
+            except (OSError, NoReply) as exc:
+                self._link_failed(exc)
+                raise NoReply(f"{self.id}: position query failed; reconnect after checking the arm ({exc})") from exc
             self.pose = {"x": got[0], "y": got[1], "z": got[2]}
             self.stamp_read()
             return self.snapshot()

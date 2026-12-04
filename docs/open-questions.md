@@ -92,6 +92,15 @@ Found in the 11-08 safety self-review and not changed (see `tests/test_fault_inj
 
 ## L4-L6 (11-10, demo only)
 
+- **Hand adjustment and serial recovery (2026-12-04).** The operator reported a WriteFile/Windows error 22
+  after using the arm's physical motor-release button, dragging it, and re-enabling the motors. Reopening
+  the backend connection restored the right arm's position query (4.58, 229.55, 136.51); no motion was
+  retried. This does not establish whether the button resets USB. The dashboard now provides an
+  operator-confirmed, read-only per-arm reconnection action, with existing fault locks retained.
+  Fake-serial tests cover stale handles, failed recovery and no motion replay. Verification of the
+  physical-button workflow with this new action remains open, including coordinate/reference agreement
+  after a reset; never assume that M114 alone proves the physical reference is unchanged.
+
 - **Right-arm stage clearance (2026-12-04).** The operator reported that a `stage_chip` to `right_chip_*`
   named move hit the stage without visible damage and confirmed the arm was stationary. Z140 is above
   the stage; the operator requested Z150 (10 mm more), with the vertical lift completed before XY.

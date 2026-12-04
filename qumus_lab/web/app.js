@@ -68,7 +68,7 @@ function iHoldLease(m) { return m.state && m.state.lease && m.state.lease.holder
 function canRun(m, action) {
   const c = m.describe.commands[action];
   if (!c) return { ok: false, why: "not available" };
-  if (m.state && m.state.locked) return { ok: false, why: "module locked" };
+  if (m.state && m.state.locked && !c.allowed_when_locked) return { ok: false, why: "module locked" };
   if (!c.any_client && !iHoldLease(m)) return { ok: false, why: "take control first" };
   return { ok: true };
 }
@@ -84,6 +84,7 @@ function cmdText(action, p = {}) {
     case "go_to_point": return `go to ${String(p.point || "").split(".").pop()}`;
     case "rotate_nozzle": return `turn nozzle ${p.deg > 0 ? "+" : ""}${p.deg}°`;
     case "arm_suction": return `suction ${onOff(p.on)}`;
+    case "reconnect_arm": return "resume after hand move (read position only)";
     case "set_switch": return `switch ${onOff(p.on)}`;
     case "gantry_power": return `motors ${onOff(p.on)}`;
     case "heat": return `heat to ${p.target_c} °C for ${p.timeout_s} s`;
@@ -422,6 +423,7 @@ function motionCard(mod, d) {
     const sel = h("select", { "aria-label": `${d.id} point` }, h("option", { value: "", selected: "", disabled: "" }, "choose a point…"),
       d.points.map((p) => h("option", { value: `${d.id}.${p}` }, p)));
     sel.addEventListener("change", () => refreshGuards(m));
+    ui.pointSelect = sel;
     const go = guarded(mod, "go_to_point", "Go", () => {
       const p = sel.value;
       if (!p) return null;
@@ -435,6 +437,15 @@ function motionCard(mod, d) {
   const act = h("div", { class: "actions" });
   if (d.kind === "arm" && m.describe.commands.arm_suction) {
     ui.toggle = { key: "vacuum_on", b: toggleButton(mod, "arm_suction", "Suction", (on) => ({ device: d.id, on })) };
+  }
+  if (d.kind === "arm" && m.describe.commands.reconnect_arm) {
+    const resume = h("button", { type: "button", class: "sm", "data-action": "reconnect_arm",
+      "data-tip": "After hand adjustment: confirm motors on and arm stopped, then reopen the port and read position only. Existing lock remains." }, "Resume after hand move");
+    resume.needs = () => !(m.state && m.state.busy) && !ui.resuming;
+    resume.needsWhy = "wait until the module is idle";
+    resume.addEventListener("click", () => resumeArm(mod, ui));
+    ui.resumeButton = resume;
+    act.append(resume);
   }
   if (d.kind === "gantry" && m.describe.commands.gantry_power) {
     ui.toggle = { key: "motors_on", b: toggleButton(mod, "gantry_power", "Motors", (on) => ({ on })) };
@@ -456,9 +467,40 @@ function resetEdits(m, mod, ui) {
   renderMotion(m, mod, ui, m.state && m.state.devices[ui.id]);
 }
 
+async function resumeArm(mod, ui) {
+  const m = modules[mod];
+  if (ui.resuming || !canRun(m, "reconnect_arm").ok || (m.state && m.state.busy)) return;
+  if (!confirm(`Resume ${ui.id} after hand adjustment? Confirm motors are re-enabled, the arm is stationary and the sample is secured. This clears typed targets, reopens the port and reads position only. It will not move, home or clear a fault lock.`)) return;
+  releaseHold();
+  ui.resuming = true;
+  ui.resumeButton.dataset.busy = "1";
+  ui.resumeButton.disabled = true;
+  if (ui.pointSelect) ui.pointSelect.value = "";
+  resetEdits(m, mod, ui);
+  try {
+    const r = await send(mod, "reconnect_arm", {device: ui.id, confirmed_stopped: true});
+    if (r.status !== 202) return;
+    const last = await waitDone(mod, r.data.command_id);
+    if (!last || last.result !== "ok") {
+      flash(mod, `connection recovery failed: ${last ? last.message || last.result : "no answer"}; no move retried`, "failed");
+      return;
+    }
+    resetEdits(m, mod, ui);
+    flash(mod, m.state && m.state.locked ? "Position refreshed. Fault lock remains; inspect the instrument before Unlock."
+      : "Connection and position refreshed. No move sent.", "ok");
+  } catch (error) {
+    flash(mod, `connection recovery not confirmed: ${error.message}; do not retry a move`, "failed");
+  } finally {
+    ui.resuming = false;
+    delete ui.resumeButton.dataset.busy;
+    refreshGuards(m);
+  }
+}
+
 /* Arms send one coordinated XYZ target. Other devices: which way their z points is not established,
    so z is moved on its own; edited x / y / rail move in box order. */
 async function moveEdited(mod, ui) {
+  if (ui.resuming) return;
   const m = modules[mod];
   if (ui.moving) return;  // a second Enter while the first moves does nothing
   const action = ui.kind === "arm" ? "move_xyz" : "move_axis";

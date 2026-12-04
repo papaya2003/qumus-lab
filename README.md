@@ -87,6 +87,14 @@ code that will talk to the real instruments.
 Real motion to a named point (`go_to_point`) stays refused until that point is measured on the bench
 (`source: measured` in `config/points.yaml`, test level L3). v1 coordinates are only starting guesses.
 
+After using an arm's physical motor-release button and moving it by hand, re-enable the motors and wait
+until it is stationary, with the sample secured. Click **Resume after hand move** on that arm's dashboard
+card and confirm. This reopens only its serial connection and reads the controller's current XYZ; it
+clears old typed targets and the selected named destination. It sends no motor-enable, home, suction or
+movement command, and does not retry an earlier command. Existing fault locks remain: after inspecting
+the instrument, use **Unlock** separately. Recovery failures or a detected controller reset leave the
+pose unknown and require a bench check; this is not automatic calibration or physical-position verification.
+
 ## Remote work
 
 - **Watch** from another computer on the university network or VPN: the launcher also serves a

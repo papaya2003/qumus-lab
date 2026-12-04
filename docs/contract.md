@@ -118,6 +118,7 @@ Both modules:
 | --- | --- | --- | --- |
 | `read_all` | | A | query every device once |
 | `read` | `device` | A | query one device |
+| `reconnect_arm` | `device, confirmed_stopped: true` | A L | after the operator confirms motors re-enabled, arm stationary and sample secured: close/reopen one arm port and query M114 only. Serialized with other module work; refuses while busy/moving. Available while locked, but never clears the lock, homes, enables motors or retries motion. Reset/untrusted poses fail recovery and leave coordinates unknown. |
 | `home_query` | | A | which devices know their position (never homes) |
 | `capture` | `camera` | A | one picture, returns `image_id` |
 | `go_to_point` | `point` (`<device>.<name>` from points.yaml) | M | move to a named point; real mode needs `source: measured`. Both arms use the configured travel-ring strategy: lift clear of the starting surface, retract to the ring, walk its waypoints, approach the destination and lower vertically. Their XY rings match (about 230 mm radius); left ring Z95, operator-specified right ring Z140. Right-arm ring reach and clearance still require bench verification. |
