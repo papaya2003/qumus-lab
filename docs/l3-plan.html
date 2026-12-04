@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>量坐标计划 L3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a bench worksheet, calm and exact
+   IDEA the printed L3 measurement sheet clipped to the bench, one page per lab visit
+   PICTURE top view of the bench, every point to measure as a ring coloured by its round
+   COLOUR Hearth cream canvas, warm ink, one colour per round, coral only for round 1
+   TYPE Cormorant Garamond titles, Inter body, JetBrains Mono readings
+   LAYOUT title across, bench map full width, round strip, then one worksheet per round */
+:root{color-scheme:light dark;--bg:light-dark(#f7f3ec,#191613);--card:light-dark(#fffdf9,#221e1a);--ink:light-dark(#1f1b16,#efe8dd);--mute:light-dark(#6f665b,#a99f92);--line:light-dark(#e3dbcf,#3a332c);--soft:light-dark(#efe8dc,#2a2520);--r1:light-dark(#c8553d,#ec8a72);--r2:light-dark(#a86a12,#e0a548);--r3:light-dark(#22777f,#5bb7bf);--r4:light-dark(#4656a8,#8f9ce6);--r5:light-dark(#86478f,#c58ad0);--done:light-dark(#2d2924,#d9d0c3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.rnd .n{font-variant-numeric:lining-nums}
+h1,h2{font-family:"Cormorant Garamond","Songti SC","Noto Serif SC",serif;font-weight:600;letter-spacing:-.01em;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,50px)}
+h2{font-size:clamp(28px,3.6vw,38px)}
+h3{font-size:17px;margin:26px 0 8px;font-weight:600}
+.lead{font-size:17px;max-width:62ch;margin:12px 0 0}
+.mute{color:var(--mute)}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:14px}
+.top{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between}
+.done{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute)}
+.done b{color:var(--ink);font-weight:600}
+.map{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.map .scroll{overflow-x:auto}
+.map svg{display:block;width:100%;min-width:640px;height:auto}
+.map text{font-family:Inter,"PingFang SC",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:5px}
+.rounds{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:14px}
+.rnd{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;border-top:5px solid var(--c)}
+.rnd:hover,.rnd:focus-visible{outline:2px solid var(--c);outline-offset:1px}
+.rnd .n{font-family:"Cormorant Garamond",serif;font-size:22px;font-weight:600}
+.rnd .k{font-size:14px;color:var(--mute)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 28px;margin-top:20px;font-size:15px}
+.rules p{margin:0;padding-left:12px;border-left:2px solid var(--line)}
+.round{border-top:1px solid var(--line)}
+.rhead{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:1px}
+.meta{font-size:15px;color:var(--mute)}
+.need{margin:10px 0 0;font-size:15px}
+.note{font-size:14px;color:var(--mute);margin:0 0 8px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:500;font-size:13px;color:var(--mute);padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr.grp th{border-bottom:0;padding-bottom:0;font-size:12px}
+th.cur,td.cur{background:var(--soft)}
+th.num{text-align:center}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.pt{font-weight:600;white-space:nowrap;padding-right:14px}
+td.pt small{display:block;font-weight:400;font-size:12px;color:var(--mute)}
+td.cur{color:var(--mute);text-align:center;white-space:nowrap;padding-inline:10px}
+td.in{width:5.6em}
+input,select{width:100%;min-width:4.6em;font:15px "JetBrains Mono",ui-monospace,monospace;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 6px;min-height:40px;text-align:center}
+select{min-width:6em;font-family:Inter,"PingFang SC",sans-serif}
+input:focus-visible,select:focus-visible{outline:2px solid var(--c,var(--r1));outline-offset:0;border-color:transparent}
+td.filled input,td.filled select{background:var(--card);border-color:var(--c)}
+.tick{display:flex;align-items:center;gap:6px;min-height:40px;white-space:nowrap;font-size:14px}
+.tick input{width:20px;min-width:0;min-height:20px;accent-color:var(--c)}
+button.same{min-height:40px;padding:6px 10px;font-size:14px;font-weight:500;white-space:nowrap}
+.tabs{position:sticky;top:0;z-index:3;display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px);background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(6px);border-block:1px solid var(--line)}
+.tabs a{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-size:15px;font-weight:500}
+.tabs a .p{font:13px "JetBrains Mono",monospace;color:var(--mute)}
+.tabs a[aria-current=true]{background:var(--c);border-color:var(--c);color:#fff}
+.tabs a[aria-current=true] .p{color:#fff}
+.tabs a.full .p::after{content:" ✓"}
+.round[hidden]{display:none}
+html{scroll-padding-top:72px}
+td.dl{font:13px "JetBrains Mono",monospace;color:var(--mute);white-space:nowrap;min-width:7em}
+td.dl.warn{color:var(--r1);font-weight:600}
+.bar{position:sticky;bottom:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px max(5vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:2}
+button{font:600 15px Inter,"PingFang SC",sans-serif;border-radius:10px;padding:10px 16px;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--r1);outline-offset:2px}
+#status{font-size:14px;color:var(--mute)}
+.later{font-size:15px}
+@media(max-width:600px){table{font-size:14px;width:100%}.stack thead{display:none}.stack tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px;width:auto;text-align:center}.stack td.pt{grid-column:1/-1;text-align:left}.stack td::before{content:attr(data-l);display:block;font-size:11px;color:var(--mute)}.stack td.cur{background:none}}
+@media print{.bar,.rounds{display:none}body{background:#fff;color:#000}.round{break-before:page}input{border:1px solid #999;background:#fff}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>量坐标计划（L3）</h1>
+      <p class="lead">一共 <b id="total">…</b> 个位置，已填 <b id="done">0</b> 个，分 5 轮，每轮是一次去实验室能做完的量。第 1 轮只用左臂，把剥离这边收尾；量完一轮，剥离或堆叠的 L4 空跑就可以开始。</p>
+    </div>
+    <div class="done"><span><b>已量完</b></span><span>左板 9 个芯片位</span><span>中间板 14 个槽位（左臂，要核对）</span><span>左臂停靠位</span><span>剥离台芯片位（1 次）</span></div>
+  </div>
+  <div class="map"><div class="scroll"><svg id="bench" viewBox="0 0 1000 318" role="img" aria-label="台面俯视示意图：每个要量的点按轮次着色"></svg></div>
+    <p class="note" style="margin:4px 6px 2px">台面俯视示意图，位置按机械臂读数换算，<b>不按真实比例</b>。实心点＝已量，空心圈＝要量，颜色＝第几轮。</p></div>
+  <div class="rounds" id="rounds"></div>
+  <div class="rules">
+    <p><b>每轮开始先对参考标记。</b>台面贴一小块美纹纸画个十字，喷嘴尖停到十字正上方抄读数。重连、断电、重启后先回来对一次，差 0.2 mm 以上就停下告诉我。</p>
+    <p><b>每行两组数。</b>灰底是现在程序用的值，右边格子填这次读到的数。核对的点对准了，点“对准”自动填上。也可以把一整串数（如 <span class="mono">-320 168 15 27</span>）粘贴进第一个格子，会自动分开。差 ≥0.5 mm 或 θ 差 ≥2° 标红。</p>
+    <p><b>人站在仪器旁。</b>往下走每次 0.5 mm（最后 0.1 mm），碰到东西就按 STOP ALL，抬起来，写下那个高度。</p>
+  </div>
+</div></header>
+<nav class="tabs" id="tabs" aria-label="轮次"></nav>
+<main id="sheets"></main>
+<section class="band round"><div class="wrap later">
+  <h2>以后再量（要加热，先问你）</h2>
+  <p>剥离台加热：30、50、70、90 °C 恒压各一次，记最后稳定温度、要多久、过冲多少（30 °C 在 L2 已经有数）。转移台加热：155 °C 曲线。这几项要你同意才做，不在这 5 轮里。</p>
+  <p class="mute">右臂的 v1 固定取印章点（stamp_pick）不用量：现在印章从右板 1–5 号槽取。</p>
+</div></section>
+<div class="bar"><button class="main" id="copy">复制填好的读数</button><button id="clear">清空</button><span id="status">连接云端中…</span></div>
+<script>
+{
+const XYZ=['X','Y','Z'],XYZT=['X','Y','Z','θ'];
+const c=s=>s.split(' ');  /* "x y z" -> fields, '—' = none yet */
+const R=[
+{id:'r1',c:'--r1',name:'左臂',mod:'剥离',time:'约 2 小时',need:'带：空白芯片 2 片、空载玻片 1 片、装好胶带。θ 是喷嘴角度：吸起后一共转了多少度，抄调试页上的 “since pick”。',secs:[
+ {t:'参考标记',f:XYZ,how:'台面上贴一小块美纹纸画个十字（不是剥离用的胶带），喷嘴尖停到十字正上方约 1 mm，抄读数。以后每次重连、断电、重启后先回来对一次。',rows:[
+  ['ref_left','左臂参考标记','新点，程序里还没有',c('无 无 无')]]},
+ {t:'中转圈',f:XYZ,chk:1,how:'不放东西，用 Go to point 依次走 5 个点，看一路不碰胶带、台子和相机。对准了点“对准”，不准就微调到位再抄。',rows:[
+  ['travel_L','L','11-14 定',c('-163 163 95')],['travel_L1','L1','11-14 定',c('-88 212 95')],['park','H（停靠位）','11-14 定',c('0 230 95')],
+  ['travel_R1','R1','11-14 定',c('88 212 95')],['travel_R','R','11-14 定',c('163 163 95')]]},
+ {t:'左板芯片位',f:XYZT,chk:1,how:'9 个都是喷嘴修好（PR #21）之前量的。放一片芯片，Go to point，看喷嘴是否在芯片中心；对准了点“对准”，不准就重新量。',rows:
+  [['-320 168 15 27'],['-320 123 15 20'],['-320 78 15 12'],['-282 213 15 35'],['-246 213 15 40'],['-208 213 15 48'],['-282 35 15 5'],['-244 35 15 7'],['-205 35 15 6']].map((v,i)=>['left_chip_'+(i+1),(i+1)+' 号','11-14 实测',c(v[0])])},
+ {t:'中间板槽位（左臂这一边）',f:XYZT,how:'注意：程序里现在还是 v1 的值，按 Go to point 会走到 v1 的位置，不是 11-14 量的位置。所以这 14 个直接重新量：可以在调试页输入小字里 11-14 的读数走过去，再微调到槽中心，抄 X Y Z；θ 按“since pick”量。S14 的 11-14 读数和 S11 一样，是抄错了。',rows:
+  [['200 160 15 -38','210 152 15 -35'],['240 160 15 -34','249 152 15 -31'],['280 160 15 -30','287 152 15 -27'],['320 160 15 -27','325 152 15 -25'],['200 110 15 -28','210 108 15 -28'],['240 110 15 -25','249 108 15 -23'],['280 110 15 -22','287 108 15 -22'],['320 110 15 -20','325 108 15 -20'],['200 60 15 -16','210 63 15 -20'],['240 60 15 -14','249 63 15 -15'],['280 60 15 -13','287 63 15 -12'],['320 60 15 -11','325 63 15 -11'],['240 20 15 -5','249 18 15 -5'],['280 20 15 -5','287 63 15 -3']]
+  .map(([v,m],i)=>['slot_S'+(i+1),'S'+(i+1),'v1；11-14 读数 '+m+(i===13?'（可疑）':''),c(v)])},
+ {t:'剥离台',f:XYZ,how:'物体放台子正中，移到中心，往下降到刚好吸得住，抄读数。按压起点：z 每次下 0.1 mm，喷嘴刚碰到胶带就停。',rows:[
+  ['stage_chip','放芯片的点','实测 1 次（v1 10 256 80）',c('10 252 85')],['stage_carrier','放载玻片的点','v1',c('0 229 82')],['massage_start','按压胶带起点','v1',c('-13 298 74')]]},
+ {t:'左板载玻片槽',f:XYZT,how:'移到槽中心，降到吸得住，抄 X Y Z；吸起送到剥离台上方，一点点转喷嘴到边和台边平行，抄 θ。',rows:[
+  ['left_slide_1','载玻片槽 1','草图；θ 是 v1 默认',c('-232 63 15 0')],['left_slide_2','载玻片槽 2','草图；θ 是 v1 默认',c('-232 113 15 0')],['left_slide_3','载玻片槽 3','草图；θ 是 v1 默认',c('-232 163 15 0')]]},
+ {t:'最低安全高度',f:['Z'],how:'你来定：比最低工作高度（现在是板子上的 Z15）再低约 1 mm。',rows:[['min_z_left','左臂最低 Z','程序现在没有下限',c('无')]]},
+ {t:'喷嘴方向（可选）',f:['方向'],sel:['顺时针','逆时针'],how:'转 +30，从上往下看。',rows:[['nozzle_left','+30 是','没记过',c('未知')]]}]},
+{id:'r2',c:'--r2',name:'胶带',mod:'剥离',time:'约 30 分钟',need:'前提：胶带龙门能动。带：一卷快用完的胶带、尺子。',secs:[
+ {t:'龙门起点',f:['水平距离 mm','高度差 mm'],how:'龙门停在起点（贴胶带之前的位置）。量上面喷头夹胶带的地方，到下面胶带固定端的水平距离和高度差，再拍一张侧面照。v1 的贴、揭胶带弧线都绕同一个圆心转，按 v1 推算应约 60 mm 和 170 mm；差很多就说明起点和 v1 不一样。',rows:[['gantry_rest','起点','v1 弧线推算，从没量过',c('60 170')]]},
+ {t:'贴 / 揭胶带路线',f:['贴胶带','揭胶带'],ok:1,how:'沿用 v1，不用量。在调试页按 Apply tape、Peel tape 各一次，看路线对就勾上。',rows:[['gantry_route','路线','v1',c('X−140＋弧 弧＋X+140')]]},
+ {t:'换新胶带',f:['度数'],how:'只在一次剥离完成、龙门回到起点以后换，龙门动的时候卷轴不转。收卷轴（卷轴 1）越细，转同样度数拉过来的胶带越少，所以在刚装新一卷、收卷轴还是空的时候量：Advance 一点点转，直到窗口里全是新胶带，记总度数。',rows:[['reel_deg','卷轴转多少度','v1（母胶带第一次 120）',c('3600')]]}]},
+{id:'r3',c:'--r3',name:'显微镜和样品台',mod:'堆叠',time:'约 1.5 小时',need:'机械臂不动。带：空白芯片；有显微镜刻度片更好。',secs:[
+ {t:'物镜转盘',f:['第几位'],how:'逐个切换，看镜头上的倍数。',rows:[['turret_5x','5x','程序值（v1 推断）',c('1')],['turret_10x','10x','v1',c('2')],['turret_20x','20x','v1',c('3')],['turret_100x','100x','v1',c('4')]]},
+ {t:'样品台能走多远',f:['最小','最大'],how:'每次 ≤10 mm 慢慢走，离机械尽头约 1 mm 停，记两端读数。',rows:[['range_x','x','程序现在不限制',c('无 无')],['range_y','y','程序现在不限制',c('无 无')],['range_rail','rail','v1',c('0 120')]]},
+ {t:'样品台位置',f:['rail','x','y'],how:'load：右臂放芯片的位置。物镜下：芯片中心移到画面中心。',rows:[['stage_load','load','v1',c('0 0 0')],['stage_scope','物镜下','v1',c('80 -12 8')]]},
+ {t:'对焦轴能走多远',f:['往上 µm'],how:'芯片对焦交给自动对焦，不用量。要量的是：从芯片清楚的位置，物镜往上（离开芯片）最多能走多远不碰东西。看印章时程序要往上走 25 mm，所以至少要 25 mm。每次最多 5 mm 慢慢试。',rows:[['focus_range','往上最多','v1 一次最多走 30000',c('30000')]]},
+ {t:'拍照（发给我算像素大小和方向）',f:['拍好了'],ok:1,cur:['µm/px'],how:'每个倍数：拍一张 → 样品台 x 走一段再拍 → y 同样。5x、10x 走 0.5 mm，20x 走 0.1 mm，100x 走 0.02 mm。光轴中心：对准一个小特征，每个物镜各拍一张。',rows:[
+  ['px_5x','5x','v1',c('0.730')],['px_10x','10x','v1',c('0.365')],['px_20x','20x','v1',c('0.183')],['px_100x','100x','v1',c('0.036')],['centre','光轴中心','v1 像素位置',c('(1780,1180)')]]}]},
+{id:'r4',c:'--r4',name:'右臂',mod:'堆叠',time:'约 2–3 小时，可分两次',need:'带：空白芯片、一个废印章。量法和左臂一样。',secs:[
+ {t:'参考标记',f:XYZ,how:'右臂这边也贴一个十字，喷嘴尖停到正上方约 1 mm，抄读数。',rows:[['ref_right','右臂参考标记','新点，程序里还没有',c('无 无 无')]]},
+ {t:'固定点',f:XYZ,how:'停靠位：不挡相机。放芯片、放印章：样品台 / 印章架先到 load，物体放正中，降到刚好吸得住。用过的印章送回它原来的槽，不用回收盒。',rows:[
+  ['r_park','停靠位','v1',c('0 260 140')],['r_stage_chip','样品台放芯片','v1',c('0 300 130')],['r_stamp_holder','印章架放印章','v1',c('42 275 134')],
+  ['r_stamp_via','送印章过渡点','v1',c('200 275 150')]]},
+ {t:'右板印章槽',f:XYZT,how:'移到槽中心，降到吸得住，抄 X Y Z；吸起送到印章架上方转正，抄 θ。',rows:
+  ['187','111','72','35','150'].map((y,i)=>['right_stamp_'+(i+1),'印章槽 '+(i+1),'草图；θ 是 v1 的 50°',c('216.5 '+y+' 16 50')])},
+ {t:'右板芯片槽',f:XYZT,how:'同上；θ 是送到样品台上方转正时的角度。',rows:
+  ['318 109','318 159','318 59','278 199','278 159','278 109','278 59','278 19'].map((v,i)=>['right_chip_'+(i+1),'芯片槽 '+(i+1),'草图；θ 是 v1 默认',c(v+' 14 0')])},
+ {t:'中间板槽位（右臂这一边）',f:XYZT,how:'同上；θ 是送到样品台上方转正时的角度。',rows:
+  ['-320 160','-280 160','-240 160','-200 160','-320 110','-280 110','-240 110','-200 110','-320 60','-280 60','-240 60','-200 60','-280 20','-240 20'].map((v,i)=>['r_slot_S'+(i+1),'S'+(i+1),'v1；θ 是 v1 默认',c(v+' 14 0')])},
+ {t:'最低安全高度',f:['Z'],how:'你来定：比最低工作高度再低约 1 mm。',rows:[['min_z_right','右臂最低 Z','程序现在没有下限',c('无')]]},
+ {t:'喷嘴方向（可选）',f:['方向'],sel:['顺时针','逆时针'],how:'转 +30，从上往下看。',rows:[['nozzle_right','+30 是','没记过',c('未知')]]}]},
+{id:'r5',c:'--r5',name:'印章',mod:'堆叠',time:'约 1 小时',need:'装一个印章，放一片空白芯片。不加热。',secs:[
+ {t:'印章位置',f:['rail','x','y','z'],how:'装印章：确认印章放得上去。准备下降：印章圆顶在画面中心。取下：移过去抄读数。印章每个高度不一样，碰到芯片的高度由显微镜照片每次现找，不用量。',rows:[
+  ['stamp_load','装印章','v1',c('0 6 7 6.5')],['stamp_init','准备下降','v1；x、y 不动',c('120 不动 不动 5.4')],['stamp_remove','取下印章','v1；x、y 不动',c('160 不动 不动 6.5')]]}]}];
+const K='l3plan-20261204-v2';let S={};try{S=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){S={}}
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+let total=0;const META={};
+const field=(s,key,i)=>{const k=key+'-'+i,v=S[k]||'',dl=` data-l="这次 ${esc(s.f[i])}"`;
+ if(s.ok)return `<td class="in"${dl}><label class="tick"><input type="checkbox" data-k="${k}" ${v?'checked':''}> 对</label></td>`;
+ if(s.sel)return `<td class="in"${dl}><select data-k="${k}"><option value=""></option>${s.sel.map(o=>`<option${o===v?' selected':''}>${o}</option>`).join('')}</select></td>`;
+ return `<td class="in"${dl}><input data-k="${k}" inputmode="decimal" autocomplete="off" value="${esc(v)}"></td>`};
+const sheet=r=>{r.cnt=0;const secs=r.secs.map(s=>{r.cnt+=s.rows.length;total+=s.rows.length;const cur=s.cur||s.f;const dcol=!s.ok&&!s.sel&&!s.cur;
+ return `<h3>${esc(s.t)}</h3><p class="note">${esc(s.how)}</p><div class="tbl"><table class="stack"><thead><tr class="grp"><th></th><th colspan="${cur.length}" class="cur">现在采用的值</th><th colspan="${s.f.length}">这次测量值</th>${dcol?'<th></th>':''}${s.chk?'<th></th>':''}</tr><tr><th>位置</th>${cur.map(f=>`<th class="cur num">${esc(f)}</th>`).join('')}${s.f.map(f=>`<th class="num">${esc(f)}</th>`).join('')}${dcol?'<th>和现在差</th>':''}${s.chk?'<th></th>':''}</tr></thead><tbody>${s.rows.map(([id,name,src,v])=>{const key=r.id+'-'+id;META[key]={v,f:s.f,dcol,r:r.id};
+  return `<tr><td class="pt" data-l="">${esc(name)}<small>${esc(src)}</small></td>${cur.map((f,i)=>`<td class="cur num mono" data-l="现在 ${esc(f)}">${esc(v[i]??'—')}</td>`).join('')}${s.f.map((f,i)=>field(s,key,i)).join('')}${dcol?`<td class="dl" data-l="和现在差" id="d-${key}"></td>`:''}${s.chk?`<td class="in" data-l=""><button class="same" data-key="${key}" data-v="${esc(v.join(' '))}">对准</button></td>`:''}</tr>`}).join('')}</tbody></table></div>`}).join('');
+ return `<section class="band round" id="${r.id}" style="--c:var(${r.c})"><div class="wrap"><div class="rhead"><h2><span class="dot"></span>第 ${r.id[1]} 轮 · ${esc(r.name)}</h2><span class="meta">${esc(r.mod)} · ${r.cnt} 个位置 · ${esc(r.time)}</span></div><p class="need">${esc(r.need)}</p>${secs}</div></section>`};
+document.getElementById('sheets').innerHTML=R.map(sheet).join('');
+document.getElementById('total').textContent=total;
+document.getElementById('rounds').innerHTML=R.map(r=>`<a class="rnd" href="#${r.id}" style="--c:var(${r.c})"><div class="n">第 ${r.id[1]} 轮 · ${esc(r.name)}</div><div class="k">${esc(r.mod)} · ${r.cnt} 个位置 · ${esc(r.time)}</div></a>`).join('');
+const val=i=>i.type==='checkbox'?(i.checked?'✓':''):i.value.trim();
+const mark=i=>i.closest('td').classList.toggle('filled',!!val(i));
+const all=()=>document.querySelectorAll('#sheets [data-k]');
+const num=s=>{const t=String(s).replace(/−/g,'-').replace(/[()]/g,'');return /^[-+]?\d*\.?\d+$/.test(t)?parseFloat(t):null};
+const filledRow=key=>META[key].f.some((f,i)=>S[key+'-'+i]);
+const delta=key=>{const m=META[key];if(!m.dcol)return;const el=document.getElementById('d-'+key);if(!el)return;
+ const any=filledRow(key);let warn=false;const parts=[];
+ m.f.forEach((f,i)=>{const a=num(m.v[i]),b=num(S[key+'-'+i]||'');if(a==null||b==null)return;const d=b-a;if(Math.abs(d)<0.05)return;
+  if(Math.abs(d)>=(f==='θ'?2:0.5))warn=true;parts.push(f+(d>0?' +':' −')+(+Math.abs(d).toFixed(2)))});
+ el.textContent=any?(parts.length?parts.join('  '):'一样'):'';el.classList.toggle('warn',warn)};
+const tabs=document.getElementById('tabs');
+tabs.innerHTML=R.map(r=>`<a href="#${r.id}" data-r="${r.id}" style="--c:var(${r.c})">第 ${r.id[1]} 轮 · ${esc(r.name)} <span class="p"></span></a>`).join('');
+const prog=()=>{let tot=0;R.forEach(r=>{r.done=Object.keys(META).filter(k=>META[k].r===r.id&&filledRow(k)).length;tot+=r.done;
+ const a=tabs.querySelector(`[data-r="${r.id}"] .p`);a.textContent=r.done+'/'+r.cnt;a.parentElement.classList.toggle('full',r.done===r.cnt)});
+ document.getElementById('done').textContent=tot};
+const show=()=>{const h=location.hash.slice(1);const id=R.some(r=>r.id===h)?h:'r1';
+ document.querySelectorAll('#sheets .round').forEach(s=>s.hidden=s.id!==id);
+ tabs.querySelectorAll('a').forEach(a=>a.setAttribute('aria-current',String(a.dataset.r===id)))};
+addEventListener('hashchange',show);show();
+const st=document.getElementById('status');const say=t=>{st.textContent=t};
+let ref=null,busy=false,again=false,timer=null;
+const hm=()=>new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+const flush=async()=>{if(!ref)return;if(busy){again=true;return}busy=true;
+ try{await ref.set({values:Object.assign({},S),updated:Date.now()});say('已保存到云端 '+hm()+'，Claude 能直接读到。')}
+ catch(e){say('云端保存失败（'+(e&&e.code||'未知')+'），读数先存在这台设备上，量完点“复制”发给我。')}
+ busy=false;if(again){again=false;flush()}};
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}
+ if(ref){say('保存中…');clearTimeout(timer);timer=setTimeout(flush,700)}else say('已存在这台设备上 '+hm()+'。')};
+const refresh=()=>{all().forEach(i=>{const v=S[i.dataset.k]||'';if(i.type==='checkbox')i.checked=!!v;else i.value=v;mark(i)});Object.keys(META).forEach(delta);prog()};
+const setK=(i,v)=>{if(v)S[i.dataset.k]=v;else delete S[i.dataset.k]};
+all().forEach(i=>{i.addEventListener(i.tagName==='INPUT'&&i.type!=='checkbox'?'input':'change',()=>{setK(i,val(i));mark(i);const k=i.dataset.k;delta(k.slice(0,k.lastIndexOf('-')));prog();save()})});
+/* paste a whole reading ("X10 Y252 Z85 D27" or "10, 252, 85, 27") into any box of a row: spread over the row */
+document.getElementById('sheets').addEventListener('paste',e=>{const i=e.target;if(!i.matches||!i.matches('input[data-k]:not([type=checkbox])'))return;
+ const txt=(e.clipboardData||window.clipboardData).getData('text');const nums=txt.replace(/−/g,'-').match(/[-+]?\d*\.?\d+/g);if(!nums||nums.length<2)return;
+ e.preventDefault();const k=i.dataset.k,key=k.slice(0,k.lastIndexOf('-')),start=+k.slice(k.lastIndexOf('-')+1);
+ nums.forEach((n,j)=>{const el=document.querySelector(`[data-k="${key}-${start+j}"]`);if(el&&el.type!=='checkbox'){el.value=n;setK(el,n);mark(el)}});delta(key);prog();save()});
+document.querySelectorAll('.same').forEach(b=>b.addEventListener('click',()=>{const key=b.dataset.key;b.dataset.v.split(' ').forEach((v,i)=>{const el=document.querySelector(`[data-k="${key}-${i}"]`);if(el&&num(v)!=null){el.value=v;setK(el,v);mark(el)}});delta(key);prog();save()}));
+document.getElementById('copy').addEventListener('click',async()=>{const lines=[];
+ R.forEach(r=>r.secs.forEach(s=>s.rows.forEach(([id])=>{const key=r.id+'-'+id;const vals=s.f.map((f,i)=>S[key+'-'+i]||'');if(vals.some(Boolean))lines.push(`${r.id} ${id}: `+s.f.map((f,i)=>f+'='+(vals[i]||'—')).join(' '))})));
+ if(!lines.length){say('还没有填任何读数。');return}
+ const txt='L3 读数 '+new Date().toLocaleDateString('zh-CN')+'\n'+lines.join('\n');
+ try{await navigator.clipboard.writeText(txt);say('已复制 '+lines.length+' 个位置。')}catch(e){say('浏览器不让复制，请长按选中这段文字：'+txt)}});
+let armed=false;const cb=document.getElementById('clear');
+cb.addEventListener('click',()=>{if(!armed){armed=true;cb.textContent='再点一次确认清空';setTimeout(()=>{armed=false;cb.textContent='清空'},4000);return}
+ S={};armed=false;cb.textContent='清空';refresh();save()});
+refresh();
+(async()=>{let to=setTimeout(()=>say('连不上云端，读数先存在这台设备上。'),10000);
+ try{const db=await window.claude?.use?.('db');if(!db){clearTimeout(to);say('云端不可用（可能没登录），读数只存在这台设备上；量完点“复制”发给我。');return}
+  const r=db.doc('readings/current');const snap=await r.get();clearTimeout(to);ref=r;
+  const cloud=snap.exists?(snap.data().values||{}):{};
+  const merged=Object.assign({},cloud,S);const changed=JSON.stringify(merged)!==JSON.stringify(cloud);S=merged;refresh();
+  try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}
+  if(changed)flush();else say('已连上云端，读数会自动保存，Claude 能直接读到。')}
+ catch(e){clearTimeout(to);say('云端读取失败，读数先存在这台设备上。')}})();
+/* bench map: arm_left frame in mm, arm_right sits ~528 mm to the right */
+const svg=document.getElementById('bench');
+const P=(x,y)=>[((x+345)*0.8+10).toFixed(1),((345-y)*0.8).toFixed(1)];
+const v=n=>`var(${n})`;
+const ring=(x,y,c,r=7)=>{const[a,b]=P(x,y);return `<circle cx="${a}" cy="${b}" r="${r}" fill="none" stroke="${v(c)}" stroke-width="3"/>`};
+const fill=(x,y)=>{const[a,b]=P(x,y);return `<circle cx="${a}" cy="${b}" r="6" fill="${v('--done')}"/>`};
+const box=(x1,y1,x2,y2,c,f)=>{const[a,b]=P(x1,y2),[e,g]=P(x2,y1);return `<rect x="${a}" y="${b}" width="${(e-a).toFixed(1)}" height="${(g-b).toFixed(1)}" rx="8" fill="${f?`color-mix(in srgb,${v(c)} 14%,transparent)`:'none'}" stroke="${v(c)}" stroke-width="2" ${f?'':'stroke-dasharray="6 5"'}/>`};
+const lab=(x,y,t,anchor='middle')=>{const[a,b]=P(x,y);return `<text x="${a}" y="${b}" font-size="19" font-weight="600" text-anchor="${anchor}">${t}</text>`};
+const AR=528;let g='';
+g+=box(-338,22,-192,228,'--line',true);
+[[-320,168],[-320,123],[-320,78],[-282,213],[-246,213],[-208,213],[-282,35],[-244,35],[-205,35]].forEach(p=>{g+=fill(...p);g+=ring(...p,'--r1',11)});
+[63,113,163].forEach(y=>{const[a,b]=P(-232,y+12);g+=`<rect x="${a-6}" y="${b}" width="12" height="20" rx="3" fill="none" stroke="${v('--r1')}" stroke-width="3"/>`});
+g+=lab(-265,238,'左板');
+const[pl0,pl1]=P(-163,163),[pr0,pr1]=P(163,163);
+g+=`<path d="M${pl0} ${pl1} A184 184 0 0 1 ${pr0} ${pr1}" fill="none" stroke="${v('--r1')}" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>`;
+[[-163,163],[-88,212],[0,230],[88,212],[163,163]].forEach(p=>g+=ring(...p,'--r1',6));
+g+=box(-165,284,165,332,'--r2',true);g+=lab(118,300,'胶带龙门','start');
+g+=box(-15,236,35,270,'--r1',true);g+=fill(10,252);g+=ring(10,252,'--r1',11);g+=ring(-13,298,'--r1');g+=lab(-30,247,'剥离台','end');
+g+=box(190,0,342,170,'--r4',false);
+[[210,152],[249,152],[287,152],[325,152],[210,108],[249,108],[287,108],[325,108],[210,63],[249,63],[287,63],[325,63],[249,18]].forEach(p=>{g+=fill(...p);g+=ring(...p,'--r1',11)});
+g+=ring(287,18,'--r1',9);g+=lab(266,182,'中间板');
+[[0,'左臂'],[AR,'右臂']].forEach(([x,t])=>{const[a,b]=P(x,-8);g+=`<circle cx="${a}" cy="${b}" r="26" fill="${v('--soft')}" stroke="${v('--done')}" stroke-width="2"/><text x="${a}" y="${(+b+7).toFixed(1)}" font-size="17" font-weight="600" text-anchor="middle">${t}</text>`});
+g+=box(AR-70,240,AR+110,336,'--r3',true);g+=ring(AR,300,'--r3');g+=ring(AR+42,275,'--r5');g+=ring(AR+70,318,'--r5');
+g+=lab(AR+20,224,'样品台 · 显微镜 · 印章').replace('font-size="19"','font-size="17"');
+g+=box(AR+200,8,AR+335,214,'--r4',false);
+[187,111,72,35,150].forEach(y=>g+=ring(AR+216.5,y,'--r4',6));
+[[318,109],[318,159],[318,59],[278,199],[278,159],[278,109],[278,59],[278,19]].forEach(([x,y])=>g+=ring(AR+x,y,'--r4',6));
+g+=lab(AR+268,226,'右板');
+svg.innerHTML=g;
+}
+</script>
+</body>
+</html>
