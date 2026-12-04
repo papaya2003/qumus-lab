@@ -133,3 +133,5 @@ Docs: [architecture](docs/architecture.md), [contract](docs/contract.md),
 [v1 mapping and hazards](docs/v1-mapping.md), [open questions](docs/open-questions.md),
 [debug page design](docs/debug-page-design.md), [lab state and middle-board lock](docs/lab-state.md).
 L3 measurement sheet (Chinese): [docs/l3-measurements.zh.md](docs/l3-measurements.zh.md).
+L3 measuring plan for the bench, 2026-12-04 (Chinese, one page, opens offline in a browser; per point the value in use now
+and a box for this reading): [docs/l3-plan.html](docs/l3-plan.html). Readings stay in that browser; "复制填好的读数" copies them.

@@ -25,7 +25,7 @@ from typing import Protocol
 REF_WIDTH = 3840          # v1 frames: target_pt (1920, 1080) is the centre of 3840 x 2160
 REF_HEIGHT = 2160
 
-# v1 stacking/molecule_flows/utils/tools.py:3-6 (code value; docs say 0.4557, see docs/l3-measurements.csv)
+# v1 stacking/molecule_flows/utils/tools.py:3-6 (code value; docs say 0.4557, see docs/l3-later.csv history and docs/l3-measurements.csv)
 UM_PER_PX_5X = 0.730
 _PX_DIVISOR = {5: 1.0, 10: 2.0, 20: 4.0, 100: 20.0}   # 20x = 5x / 4, 100x = 5x / 20 (tools.py:5-6)
 

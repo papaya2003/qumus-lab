@@ -1,19 +1,15 @@
-"""docs/l3-measurements.csv stays in step with config/ and the v1 lines it cites."""
+"""docs/l3-measurements.csv stays in step with config/: every named point has a row, and the column
+"现在采用的值" (value in use now) is what the program really uses."""
 
 from __future__ import annotations
 
 import csv
-import fnmatch
-import re
-
-import pytest
 
 from qumus_lab.config import REPO_ROOT, load_config
 
-from .v1_harness import V1_ROOT, v1_tree_present
-
 SHEET = REPO_ROOT / "docs" / "l3-measurements.csv"
-CITE_RE = re.compile(r"^([\w/.]+):(\d+)$")
+COLUMNS = ["轮次", "编号", "位置", "格式", "现在采用的值", "来源", "这次测量值", "测量人", "日期", "怎么量", "写回哪里",
+           "页面 id"]
 
 
 def _rows():
@@ -21,20 +17,32 @@ def _rows():
         return list(csv.DictReader(fh))
 
 
-def test_every_named_point_is_in_the_sheet_and_every_point_row_exists():
-    points = load_config().points["points"]
-    keys = {r["写回哪里（qumus-lab）"].split()[1] for r in _rows()
-            if r["写回哪里（qumus-lab）"].startswith("points.yaml ") and "新增" not in r["写回哪里（qumus-lab）"]}
-    named = {f"{dev}.{name}" for dev, pts in points.items() for name in pts}
-    # a key may be a glob ("arm_left.left_*") for a family of board slots
-    assert all(any(fnmatch.fnmatchcase(n, k) for k in keys) for n in named), \
-        sorted(n for n in named if not any(fnmatch.fnmatchcase(n, k) for k in keys))
-    for k in keys:
-        dev, _, name = k.partition(".")
-        assert dev in points and (not name or any(fnmatch.fnmatchcase(p, name) for p in points[dev])), k
+def _point_keys(target: str) -> list[str]:
+    """'points.yaml arm_left.slot_S3 + stage_nozzle_deg' -> ['arm_left.slot_S3'];
+    'points.yaml tape_gantry.apply_tape / peel_tape' -> ['tape_gantry.apply_tape', 'tape_gantry.peel_tape']."""
+    if not target.startswith("points.yaml "):
+        return []
+    keys, dev = [], ""
+    for part in target[len("points.yaml "):].split(" + ")[0].split(" / "):
+        part = part.strip()
+        if "." in part:
+            dev = part.split(".")[0]
+            keys.append(part)
+        else:
+            keys.append(f"{dev}.{part}")
+    return keys
 
 
-XYZ_RE = re.compile(r"^X(-?[\d.]+) Y(-?[\d.]+) Z(-?[\d.]+)$")
+def _num(s: str) -> float | None:
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def test_columns():
+    with open(SHEET, encoding="utf-8-sig", newline="") as fh:
+        assert next(csv.reader(fh)) == COLUMNS
 
 
 def test_ids_are_unique():
@@ -42,34 +50,36 @@ def test_ids_are_unique():
     assert len({r["编号"] for r in rows}) == len(rows)
 
 
-def test_adopted_arm_points_are_written_back_as_measured():
-    """An arm-point row with an adopted value ("采用值", X.. Y.. Z..) must match points.yaml, which then says
-    source: measured; a slot angle in the sheet must match the point's stage_nozzle_deg / holder_nozzle_deg."""
+def test_every_named_point_has_a_row():
+    points = load_config().points["points"]
+    keys = {k for r in _rows() for k in _point_keys(r["写回哪里"])}
+    named = {f"{dev}.{name}" for dev, pts in points.items() for name in pts}
+    assert named <= keys, sorted(named - keys)
+    assert keys <= named, sorted(keys - named)
+
+
+def test_value_in_use_matches_the_config():
+    """The sheet's "现在采用的值" is the program's value: arm xyz (+ the slot angle when the point has one),
+    stage / stamp axes in the sheet's field order; '实测' in 来源 exactly when the point is source: measured."""
     points = load_config().points["points"]
     checked = 0
     for r in _rows():
-        target = r["写回哪里（qumus-lab）"]
-        m = XYZ_RE.match(r["采用值"].strip())
-        if not (m and target.startswith("points.yaml ")):
+        keys = _point_keys(r["写回哪里"])
+        if len(keys) != 1:
             continue
-        dev, _, name = target.split()[1].partition(".")
+        dev, _, name = keys[0].partition(".")
         pt = points[dev][name]
-        assert [float(v) for v in m.groups()] == [float(v) for v in pt["xyz"]], r["编号"]
-        assert pt.get("source") == "measured", r["编号"]
-        deg = r["喷嘴角度（度，槽位属性）"].strip()
-        key = "holder_nozzle_deg" if "holder_nozzle_deg" in target else "stage_nozzle_deg"
-        assert (float(deg) if deg else None) == (None if pt.get(key) is None else float(pt[key])), r["编号"]
+        fields, vals = r["格式"].split(), r["现在采用的值"].split()
+        assert len(fields) == len(vals), r["编号"]
+        if "xyz" in pt:
+            assert [_num(v) for v in vals[:3]] == [float(v) for v in pt["xyz"]], r["编号"]
+            angle = pt.get("holder_nozzle_deg", pt.get("stage_nozzle_deg"))
+            if "θ" in fields and angle is not None:
+                assert _num(vals[3]) == float(angle), r["编号"]
+        else:
+            pos = pt["pos"]
+            for f, v in zip(fields, vals, strict=True):
+                assert (_num(v) is None and f not in pos) or _num(v) == float(pos[f]), (r["编号"], f)
+        assert ("实测" in r["来源"]) == (pt.get("source") == "measured"), r["编号"]
         checked += 1
-    named_measured = [f"{d}.{n}" for d, pts in points.items() for n, p in pts.items()
-                      if p.get("source") == "measured" and "xyz" in p]
-    assert checked == len(named_measured), named_measured
-
-
-@pytest.mark.skipif(not v1_tree_present(), reason="v1 source tree not present")
-def test_v1_citations_point_at_existing_lines():
-    for r in _rows():
-        m = CITE_RE.match(r["v1 出处（文件:行）"])
-        if not m:
-            continue
-        lines = (V1_ROOT / m.group(1)).read_text(encoding="utf-8", errors="replace").splitlines()
-        assert int(m.group(2)) <= len(lines) and lines[int(m.group(2)) - 1].strip(), r["编号"]
+    assert checked >= 70
