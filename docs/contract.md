@@ -141,6 +141,11 @@ Zones (both modules; the middle board is shared by the two arms, see [lab-state.
 
 `go_to_point` to a point inside a zone answers 409 unless the arm holds that zone.
 
+Right-board chip/stamp moves within the same area use operator-confirmed local Z30: finish a vertical
+adjustment at the starting XY (up or down), traverse at Z30, then descend. Source/target approach heights
+remain minimum clearances. Cross-area moves continue to use the Z140 ring; stage/holder approaches are
+unchanged. The five stamp-slot XYZ values remain sketches, not measurements.
+
 Exfoliation only: `apply_tape` (M), `peel_tape {speed}` (M, 50 to 500 mm/min), `advance_tape {deg}`
 (M, real-mode cap 10 deg before L3), `gantry_power {on}`.
 

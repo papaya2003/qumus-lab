@@ -273,11 +273,10 @@ def load_stamp(ctx: ActionContext, p: dict) -> dict:
     c.route_to(ctx, ARM, name, stop_above=True)
     c.move_point(ctx, ARM, name)                                             # G0 Z16 F5000
     c.pick_item(ctx, ARM)
-    c.move_point(ctx, ARM, name, z=float(pt.get("approach_z", 150)))         # G0 Z150 F5000
-    c.move_point(ctx, ARM, "stamp_via")                                      # G0 X200 Y275 Z150 F5000
-    c.rotate(ctx, ARM, STAMP_NOZZLE_DEG if measured is None else measured)
+    c.move_point(ctx, ARM, name, z=_slot_safe_z(pt))  # clear the board before retracting to the ring
+    c.route_to(ctx, ARM, "stamp_holder", stop_above=True,
+               at_ring={"park": lambda: c.rotate(ctx, ARM, STAMP_NOZZLE_DEG if measured is None else measured)})
     sp = ctx.gate.check_point(ARM, "stamp_holder")
-    c.move_point(ctx, ARM, "stamp_holder", z=float(sp["approach_z"]))        # G0 X42 Y275 Z150 F5000
     c.move_point(ctx, ARM, "stamp_holder")                                   # G0 Z134 F5000
     c.place_item(ctx, ARM)
     c.move_point(ctx, ARM, "stamp_holder", z=float(sp["approach_z"]))        # G0 Z150 F5000

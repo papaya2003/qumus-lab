@@ -92,6 +92,15 @@ Found in the 11-08 safety self-review and not changed (see `tests/test_fault_inj
 
 ## L4-L6 (11-10, demo only)
 
+- **Right-board stamp transfers (2026-12-04).** The operator reported that stamp 5 to stamp 4 requested
+  (216.5, 35, 150), which firmware refused. The operator confirmed Z30 clears the stamps and fixtures.
+  All five stamp approaches now use Z30, like the chip slots. A same-board move first settles vertically
+  at this local height even from a high start, avoiding the old planner's preservation of Z150 during XY.
+  Cross-area travel keeps the Z140 ring. Stamp loading uses the ring and turns at park before approaching
+  the holder, rather than moving directly from the lowered board approach to the legacy stamp-via point.
+  Fake-serial regression first reproduced the rejection on the old configuration; the new physical
+  path still requires bench verification. No slot XYZ was newly marked measured.
+
 - **Hand adjustment and serial recovery (2026-12-04).** The operator reported a WriteFile/Windows error 22
   after using the arm's physical motor-release button, dragging it, and re-enabling the motors. Reopening
   the backend connection restored the right arm's position query (4.58, 229.55, 136.51); no motion was

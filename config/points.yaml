@@ -43,7 +43,7 @@ zones:
 # (it stands tall beside the exfoliation stage), so it goes round on a ring close to its base:
 #   leave straight up (to the approach z of where it is; slowly off the stage), go to the ring point serving the
 #   start, walk the ring point by point to the ring point serving the target, go above the target, straight down.
-# Same area (one board, or the stage): lift, move across at the approach height, go down. Ops and go_to_point use it.
+# Same area: adjust Z vertically, traverse at the approach/local height, then descend. Ops and go_to_point use it.
 routes:
   arm_right:
     # Operator request 2026-12-04: use the left arm's ~230 mm XY ring, at right-arm Z140.
@@ -55,6 +55,7 @@ routes:
       park: ["stage_*", "stamp_holder"]
       travel_R: ["right_*", "stamp_pick", "stamp_via"]
     slow: ["stage_*", "stamp_holder"]
+    same_area_z: {travel_R: 30}  # operator-confirmed right-board clearance; settle vertically before XY
     source: operator
     date: "2026-12-04"
   arm_left:
@@ -136,11 +137,12 @@ points:
     slot_S13: {xyz: [-280, 20, 14],  approach_z: 30, source: v1, cite: {at: "database/seed_chip_slots.py:43", check: "(-280, 20)"}}
     slot_S14: {xyz: [-240, 20, 14],  approach_z: 30, source: v1, cite: {at: "database/seed_chip_slots.py:44", check: "(-240, 20)"}}
     # Right board (stamps, electrode chips): board-grid sketch, --demo only until measured (see left board).
-    right_stamp_1:  {xyz: [216.5, 187, 16], approach_z: 150, source: sketch}
-    right_stamp_2:  {xyz: [216.5, 111, 16], approach_z: 150, source: sketch}
-    right_stamp_3:  {xyz: [216.5, 72, 16], approach_z: 150, source: sketch}
-    right_stamp_4:  {xyz: [216.5, 35, 16], approach_z: 150, source: sketch}
-    right_stamp_5:  {xyz: [216.5, 150, 16], approach_z: 150, source: sketch}
+    # Operator confirmed on 2026-12-04 that Z30 clears stamps and their fixtures. XYZ remain sketch values.
+    right_stamp_1:  {xyz: [216.5, 187, 16], approach_z: 30, source: sketch}
+    right_stamp_2:  {xyz: [216.5, 111, 16], approach_z: 30, source: sketch}
+    right_stamp_3:  {xyz: [216.5, 72, 16], approach_z: 30, source: sketch}
+    right_stamp_4:  {xyz: [216.5, 35, 16], approach_z: 30, source: sketch}
+    right_stamp_5:  {xyz: [216.5, 150, 16], approach_z: 30, source: sketch}
     right_chip_1:   {xyz: [318, 109, 14], approach_z: 30, source: sketch}
     right_chip_2:   {xyz: [318, 159, 14], approach_z: 30, source: sketch}
     right_chip_3:   {xyz: [318, 59, 14], approach_z: 30, source: sketch}

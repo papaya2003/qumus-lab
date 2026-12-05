@@ -15,8 +15,10 @@ the arm reaches. Every named point is served by one ring point (left board -> tr
    target (never a shortcut);
 3. go to above the target (its approach z), then straight down (slowly where the config says so).
 
-Start and target served by the same ring point (slot -> slot on one board, stage_chip -> stage_carrier): lift, move
-across at the higher of the two approach heights, go down; no ring.
+Start and target served by the same ring point (slot -> slot on one board, stage_chip -> stage_carrier): adjust
+height vertically, move across, go down; no ring. A configured ``same_area_z`` settles at that region's local
+clearance before XY, never below either approach height. Otherwise preserve a higher starting Z. The right
+board uses operator-confirmed Z30 so high starts do not request unreachable Z150 over its inner stamp slots.
 
 v1 had no ring: every sequence went through its park point X0 Y220 Z95, which this arm can not reach (PR #21), so
 on the bench the arm swung straight through the tape. This module only plans; ops/common.py and the go_to_point
@@ -157,10 +159,13 @@ def plan(points_cfg: dict, arm_id: str, pose: dict, target: str, *, dx: float = 
         s_ring = ring_point_for(cfg, here)
         h_slow = _is_slow(cfg, here)
         if s_ring == t_ring and not t_is_ring:
-            # same area (one board, or the stage): lift, across at the higher approach height, down
-            across = max(pz, leave_z, t_az)
-            if pz < across - 1e-6:
-                steps.append(Step(px, py, across, h_slow, "", "lift"))
+            # Only a region with explicitly configured local clearance may lower before traversing.
+            local_z = cfg.get("same_area_z", {}).get(s_ring)
+            across = max(pz, leave_z, t_az) if local_z is None else max(float(local_z), leave_z, t_az)
+            if not math.isfinite(across):
+                raise Rejected("invalid same-area travel height")
+            if abs(pz - across) > 1e-6:
+                steps.append(Step(px, py, across, h_slow, "", "lift" if pz < across else "down"))
             steps.append(Step(tx, ty, across, False, target, "across"))
             end_z = t_az if stop_above else tz
             if abs(end_z - across) > 1e-6:

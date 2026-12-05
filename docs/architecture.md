@@ -82,6 +82,10 @@ departure height is retained until the ring XY is reached, then lowered vertical
 It walks the intermediate ring points before approaching the target and lowering vertically. Nearby points
 in the same area can move across at their approach height. These right-arm ring points are operator
 settings, not bench measurements; their reach and physical clearance still require verification.
+The right storage board has operator-confirmed local travel Z30 for both chips and stamps. Same-board
+moves settle vertically at Z30 before XY, including when starting at Z150; other regions keep their
+existing higher-start behavior. Stamp loading also uses the ring to reach the holder, turning at park
+instead of moving directly from the board to the legacy Z150 stamp-via point.
 Right-arm L4 transfers and parking use the same planner. Typed `move_xyz` remains a direct coordinated move.
 This is not a geometric collision detector. Legacy `clearance_z` profiles remain supported for compatibility.
 
