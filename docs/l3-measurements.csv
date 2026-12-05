@@ -55,7 +55,11 @@
 3 显微镜和样品台,microscope_camera.px_100x,拍照（发给我算像素大小和方向） · 100x,µm/px → 这次填：拍好了,0.036,v1,,,,每个倍数：拍一张 → 样品台 x 走一段再拍 → y 同样。5x、10x 走 0.5 mm，20x 走 0.1 mm，100x 走 0.02 mm。光轴中心：对准一个小特征，每个物镜各拍一张。,qumus_lab/vision UM_PER_PX_5X（其余倍数按比例）,r3-px_100x
 3 显微镜和样品台,microscope_camera.centre,拍照（发给我算像素大小和方向） · 光轴中心,µm/px → 这次填：拍好了,"(1780,1180)",v1 像素位置,,,,每个倍数：拍一张 → 样品台 x 走一段再拍 → y 同样。5x、10x 走 0.5 mm，20x 走 0.1 mm，100x 走 0.02 mm。光轴中心：对准一个小特征，每个物镜各拍一张。,程序没用到（v1 值）,r3-centre
 4 右臂,arm_right.ref_mark,参考标记 · 右臂参考标记,X Y Z,无 无 无,新点，程序里还没有,,,,右臂这边也贴一个十字，喷嘴尖停到正上方约 1 mm，抄读数。,不写回（每轮开始核对用）,r4-ref_right
-4 右臂,arm_right.park,固定点 · 停靠位,X Y Z,0 260 140,v1,,,,停靠位：不挡相机。放芯片、放印章：样品台 / 印章架先到 load，物体放正中，降到刚好吸得住。用过的印章送回它原来的槽，不用回收盒。,points.yaml arm_right.park,r4-r_park
+4 右臂,arm_right.travel_L,中转圈 · L,X Y Z,-163 163 140,12-04 操作员指定（右臂待验证）,,,,与左臂采用同一组 XY，右臂 Z140。先逐点确认可达性及路径，不要连续自动试走整圈；离开样品台先原地竖直抬升。,points.yaml arm_right.travel_L,r4-r_travel_L
+4 右臂,arm_right.travel_L1,中转圈 · L1,X Y Z,-88 212 140,12-04 操作员指定（右臂待验证）,,,,与左臂采用同一组 XY，右臂 Z140。先逐点确认可达性及路径，不要连续自动试走整圈；离开样品台先原地竖直抬升。,points.yaml arm_right.travel_L1,r4-r_travel_L1
+4 右臂,arm_right.park,中转圈 · H（停靠位）,X Y Z,0 230 140,12-04 操作员指定（右臂待验证）,,,,与左臂采用同一组 XY，右臂 Z140。先逐点确认可达性及路径，不要连续自动试走整圈；离开样品台先原地竖直抬升。,points.yaml arm_right.park,r4-r_park
+4 右臂,arm_right.travel_R1,中转圈 · R1,X Y Z,88 212 140,12-04 操作员指定（右臂待验证）,,,,与左臂采用同一组 XY，右臂 Z140。先逐点确认可达性及路径，不要连续自动试走整圈；离开样品台先原地竖直抬升。,points.yaml arm_right.travel_R1,r4-r_travel_R1
+4 右臂,arm_right.travel_R,中转圈 · R,X Y Z,163 163 140,12-04 操作员指定（右臂待验证）,,,,与左臂采用同一组 XY，右臂 Z140。先逐点确认可达性及路径，不要连续自动试走整圈；离开样品台先原地竖直抬升。,points.yaml arm_right.travel_R,r4-r_travel_R
 4 右臂,arm_right.stage_chip,固定点 · 样品台放芯片,X Y Z,0 300 130,v1,,,,停靠位：不挡相机。放芯片、放印章：样品台 / 印章架先到 load，物体放正中，降到刚好吸得住。用过的印章送回它原来的槽，不用回收盒。,points.yaml arm_right.stage_chip,r4-r_stage_chip
 4 右臂,arm_right.stamp_holder,固定点 · 印章架放印章,X Y Z,42 275 134,v1,,,,停靠位：不挡相机。放芯片、放印章：样品台 / 印章架先到 load，物体放正中，降到刚好吸得住。用过的印章送回它原来的槽，不用回收盒。,points.yaml arm_right.stamp_holder,r4-r_stamp_holder
 4 右臂,arm_right.stamp_via,固定点 · 送印章过渡点,X Y Z,200 275 150,v1,,,,停靠位：不挡相机。放芯片、放印章：样品台 / 印章架先到 load，物体放正中，降到刚好吸得住。用过的印章送回它原来的槽，不用回收盒。,points.yaml arm_right.stamp_via,r4-r_stamp_via

@@ -92,6 +92,51 @@ Found in the 11-08 safety self-review and not changed (see `tests/test_fault_inj
 
 ## L4-L6 (11-10, demo only)
 
+- **Rotary-module internal communication (2026-12-04).** The controller can report internal UART
+  timeouts and a front-module command failure during nozzle setup/rotation. A normal XYZ query does
+  not verify the rotary link or restore the pump tool frame. The driver now treats rotary firmware
+  errors as outcome unknown, invalidates cached coordinates/counters and retains a fault lock.
+  Local read-only diagnostics report the selected module and controller firmware; rotary firmware
+  is queried only after initialization was observed in the same connection. The manufacturer source
+  initializes the UART in module selection/M2100, not M2103, so a saved ROTARY setting is insufficient
+  to justify that query after reconnecting. Physical cause and controlled recovery remain open;
+  fake-serial tests cannot establish cable integrity, power or servo health.
+
+- **Arm completion readback (2026-12-04).** Event history showed a right-arm 15-degree nozzle turn
+  reported `ok`, followed by a disconnected arm with `M114 gave no position`; subsequent Read commands
+  were refused without querying the port. The completion helper had swallowed the final read failure.
+  It now reports the readback failure and warns not to repeat the motion. A parser regression also
+  reproduces an early `ok` arriving before XYZ: the reader now waits for position data, without retrying
+  the query. Errors include bounded raw reply lines. This synthetic case does not establish the cause
+  of the bench's missing reply; distinguishing USB/firmware silence from reply framing remains open.
+
+- **Right-board stamp transfers (2026-12-04).** The operator reported that stamp 5 to stamp 4 requested
+  (216.5, 35, 150), which firmware refused. The operator confirmed Z30 clears the stamps and fixtures.
+  All five stamp approaches now use Z30, like the chip slots. A same-board move first settles vertically
+  at this local height even from a high start, avoiding the old planner's preservation of Z150 during XY.
+  Cross-area travel keeps the Z140 ring. Stamp loading uses the ring and turns at park before approaching
+  the holder, rather than moving directly from the lowered board approach to the legacy stamp-via point.
+  Fake-serial regression first reproduced the rejection on the old configuration; the new physical
+  path still requires bench verification. No slot XYZ was newly marked measured.
+
+- **Hand adjustment and serial recovery (2026-12-04).** The operator reported a WriteFile/Windows error 22
+  after using the arm's physical motor-release button, dragging it, and re-enabling the motors. Reopening
+  the backend connection restored the right arm's position query (4.58, 229.55, 136.51); no motion was
+  retried. This does not establish whether the button resets USB. The dashboard now provides an
+  operator-confirmed, read-only per-arm reconnection action, with existing fault locks retained.
+  Fake-serial tests cover stale handles, failed recovery and no motion replay. Verification of the
+  physical-button workflow with this new action remains open, including coordinate/reference agreement
+  after a reset; never assume that M114 alone proves the physical reference is unchanged.
+
+- **Right-arm stage clearance (2026-12-04).** The operator reported that a `stage_chip` to `right_chip_*`
+  named move hit the stage without visible damage and confirmed the arm was stationary. Z140 is above
+  the stage; the operator requested Z150 (10 mm more), with the vertical lift completed before XY.
+  This was first implemented as a Z150 clearance plane. The operator then requested the left arm's
+  ring strategy with the same ~230 mm XY radius and explicitly selected right-arm ring Z140
+  (Z130 placement point + 10 mm). Right `park` is now (0, 230, 140), and four additional ring points
+  share the left ring's XY coordinates, all `source: operator`, not `measured`. Physical verification
+  of right-arm reach and every ring transition remains open; no successful demo run proves clearance.
+
 - Image direction and optical centre (stage +x moves the picture which way? which pixel is the axis?).
   `ops/stacking.py IMAGE_SIGN`, L3 row `microscope_camera.centre`.
 - Did v1's 10x use 0.365 um/px (code) or 5x/2? The port assumes 5x/2 = 0.365.

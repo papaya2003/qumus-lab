@@ -79,6 +79,7 @@ class ArmEmulator(LineEmulator):
         self.relative = False
         self.vacuum = False
         self.nozzle_deg = 0.0
+        self.front_module = "PUMP"
         self.drop_replies = False
         self.boot_banner = boot_banner
         self.lines: list[str] = []
@@ -102,6 +103,10 @@ class ArmEmulator(LineEmulator):
         cmd = words[0]
         args = {w[0]: float(w[1:]) for w in words[1:] if len(w) > 1 and re.match(r"^[A-Z][-+\d.]+$", w)}
         if cmd == "M888":
+            if "P" in args:
+                self.front_module = {0: "PEN", 1: "LASER", 2: "PUMP", 3: "3D", 6: "ROTARY"}.get(args["P"], "Custom Module")
+            elif not self.drop_replies:
+                self.emit(f"The current module is {self.front_module}\r\n")
             return
         if cmd in ("G0", "G1"):
             cur = self.motion.position()
@@ -137,6 +142,14 @@ class ArmEmulator(LineEmulator):
             self.ok()
         elif cmd == "M2101":
             self.nozzle_deg += args.get("R", 0.0)  # relative, like the real rotary module (v1 "Rotated nose by")
+            self.ok()
+        elif cmd == "M2103":
+            if not self.drop_replies:
+                self.emit("Rotary Firmware V1.1.2\r\n")
+            self.ok()
+        elif cmd == "M115":
+            if not self.drop_replies:
+                self.emit("FIRMWARE_NAME:Marlin DexArm demo\r\n")
             self.ok()
         elif cmd in ("M410", "M112"):
             self.motion.halt()

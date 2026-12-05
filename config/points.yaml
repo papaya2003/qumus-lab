@@ -43,8 +43,21 @@ zones:
 # (it stands tall beside the exfoliation stage), so it goes round on a ring close to its base:
 #   leave straight up (to the approach z of where it is; slowly off the stage), go to the ring point serving the
 #   start, walk the ring point by point to the ring point serving the target, go above the target, straight down.
-# Same area (one board, or the stage): lift, move across at the approach height, go down. Ops and go_to_point use it.
+# Same area: adjust Z vertically, traverse at the approach/local height, then descend. Ops and go_to_point use it.
 routes:
+  arm_right:
+    # Operator request 2026-12-04: use the left arm's ~230 mm XY ring, at right-arm Z140.
+    # These right-arm waypoints are operator-specified candidates, not bench measurements.
+    ring_z: 140
+    ring: [travel_L, travel_L1, park, travel_R1, travel_R]
+    serve:
+      travel_L: ["slot_S*", "stamp_bin"]
+      park: ["stage_*", "stamp_holder"]
+      travel_R: ["right_*", "stamp_pick", "stamp_via"]
+    slow: ["stage_*", "stamp_holder"]
+    same_area_z: {travel_R: 30}  # operator-confirmed right-board clearance; settle vertically before XY
+    source: operator
+    date: "2026-12-04"
   arm_left:
     ring_z: 95
     ring: [travel_L, travel_L1, park, travel_R1, travel_R]   # in order, left board side -> middle board side
@@ -97,7 +110,13 @@ points:
     left_chip_9:    {xyz: [-205, 35, 15], approach_z: 30, stage_nozzle_deg: 6, source: measured, measured_by: "L3 sheet", date: "2026-11-14"}   # taken before the nozzle-turn fix (PR #21): may be a few mm off, check with Go to point
 
   arm_right:
-    park:              {xyz: [0, 260, 140],  source: v1, cite: {at: "common/hardware/robot_arm_controller.py:181", check: "X0 Y260 Z140"}}
+    # Same XY ring as arm_left; Z140 was explicitly selected by the operator.
+    # Right-arm reach and physical clearance of the ring still need bench verification.
+    park:              {xyz: [0, 230, 140], source: operator, date: "2026-12-04"}
+    travel_L:          {xyz: [-163, 163, 140], source: operator, date: "2026-12-04"}
+    travel_L1:         {xyz: [-88, 212, 140], source: operator, date: "2026-12-04"}
+    travel_R1:         {xyz: [88, 212, 140], source: operator, date: "2026-12-04"}
+    travel_R:          {xyz: [163, 163, 140], source: operator, date: "2026-12-04"}
     stage_chip:        {xyz: [0, 300, 130],  approach_z: 140, source: v1, cite: {at: "common/hardware/robot_arm_controller.py:337", check: "Z130"}}     # v1 place: Z132 (:238)
     stamp_pick:        {xyz: [254, 190, 16], approach_z: 150, source: v1, cite: {at: "common/hardware/robot_arm_controller.py:267", check: "X254 Y190 Z150"}}
     stamp_via:         {xyz: [200, 275, 150], source: v1, cite: {at: "common/hardware/robot_arm_controller.py:272", check: "X200 Y275 Z150"}}
@@ -118,11 +137,12 @@ points:
     slot_S13: {xyz: [-280, 20, 14],  approach_z: 30, source: v1, cite: {at: "database/seed_chip_slots.py:43", check: "(-280, 20)"}}
     slot_S14: {xyz: [-240, 20, 14],  approach_z: 30, source: v1, cite: {at: "database/seed_chip_slots.py:44", check: "(-240, 20)"}}
     # Right board (stamps, electrode chips): board-grid sketch, --demo only until measured (see left board).
-    right_stamp_1:  {xyz: [216.5, 187, 16], approach_z: 150, source: sketch}
-    right_stamp_2:  {xyz: [216.5, 111, 16], approach_z: 150, source: sketch}
-    right_stamp_3:  {xyz: [216.5, 72, 16], approach_z: 150, source: sketch}
-    right_stamp_4:  {xyz: [216.5, 35, 16], approach_z: 150, source: sketch}
-    right_stamp_5:  {xyz: [216.5, 150, 16], approach_z: 150, source: sketch}
+    # Operator confirmed on 2026-12-04 that Z30 clears stamps and their fixtures. XYZ remain sketch values.
+    right_stamp_1:  {xyz: [216.5, 187, 16], approach_z: 30, source: sketch}
+    right_stamp_2:  {xyz: [216.5, 111, 16], approach_z: 30, source: sketch}
+    right_stamp_3:  {xyz: [216.5, 72, 16], approach_z: 30, source: sketch}
+    right_stamp_4:  {xyz: [216.5, 35, 16], approach_z: 30, source: sketch}
+    right_stamp_5:  {xyz: [216.5, 150, 16], approach_z: 30, source: sketch}
     right_chip_1:   {xyz: [318, 109, 14], approach_z: 30, source: sketch}
     right_chip_2:   {xyz: [318, 159, 14], approach_z: 30, source: sketch}
     right_chip_3:   {xyz: [318, 59, 14], approach_z: 30, source: sketch}

@@ -93,6 +93,17 @@ refusal comes back at once.
 
 ## Errors
 
+An arm may acknowledge motion completion (M400) but fail its final M114 position query. This reports a
+readback failure, not `ok`, with an explicit instruction not to repeat the motion. The failed link and
+cached XYZ are invalidated. A leading `ok` without XYZ is not accepted as a position reply; query failures
+include a bounded received-line summary. Read-only recovery never replays the move or turn.
+
+Rotary setup/turn firmware failures leave the tool frame and physical outcome uncertain, including
+XYZ motion queued by module selection. The driver invalidates XYZ and nozzle counters and raises
+outcome unknown, retaining the existing service lock behavior. It never restores a module in an error
+handler. An acknowledged completion followed only by a missing position query retains the separate
+readback-failure behavior above.
+
 | Status | When |
 | --- | --- |
 | 400 | bad JSON, unknown action, missing or out-of-range parameter, a SafetyGate cap |
@@ -118,11 +129,14 @@ Both modules:
 | --- | --- | --- | --- |
 | `read_all` | | A | query every device once |
 | `read` | `device` | A | query one device |
+| `arm_diagnostics` | `device` | A L | serialized, read-only module (`M888` without P) and controller firmware (`M115`) queries. Rotary firmware (`M2103`) is queried only when this connection observed UART initialization and the current module is ROTARY; otherwise skipped. No initialization, module selection, movement, suction change, reconnect, retry or unlock. Available while locked; retains the lock. |
+| `reconnect_arm` | `device, confirmed_stopped: true` | A L | after the operator confirms motors re-enabled, arm stationary and sample secured: close/reopen one arm port and query M114 only. Serialized with other module work; refuses while busy/moving. Available while locked, but never clears the lock, homes, enables motors or retries motion. Reset/untrusted poses fail recovery and leave coordinates unknown. |
 | `home_query` | | A | which devices know their position (never homes) |
 | `capture` | `camera` | A | one picture, returns `image_id` |
-| `go_to_point` | `point` (`<device>.<name>` from points.yaml) | M | move to a named point; real mode needs `source: measured` |
+| `go_to_point` | `point` (`<device>.<name>` from points.yaml) | M | move to a named point; real mode needs `source: measured`. Both arms use the configured travel-ring strategy: lift clear of the starting surface, retract to the ring, walk its waypoints, approach the destination and lower vertically. Their XY rings match (about 230 mm radius); left ring Z95, operator-specified right ring Z140. Right-arm ring reach and clearance still require bench verification. |
 | `jog` | `device, axis, mm` | M L | small relative move, capped (arm/stage/gantry 0.5 mm, stamp 0.1 mm, focus 0.05 mm) |
 | `move_axis` | `device, axis, target` | M L | [Q] one axis to a typed position (mm; focus um), no distance cap for arm, stage, gantry and stamp rail since 2026-11-13 (stamp x/y 1 mm, focus 500 um; axis ranges still apply); stamp z and arm z down keep the jog cap while the arm's `min_z_mm` is unknown |
+| `move_xyz` | `device, x, y, z` | M L | [Q] one coordinated arm target in mm, sent as one G-code move; uses the same per-axis caps and minimum Z check as `move_axis`. No automatic lift or detour; named-point travel routes remain on `go_to_point`. |
 | `arm_suction` | `device, on` | | arm nozzle suction (v1 M888 P2 + M1000 / M1003) |
 | `rotate_nozzle` | `device, deg` | M | arm nozzle rotation (v1 M2101) |
 | `set_switch` | `device, on, auto_off_s?` | L | relay on/off; `on` turns itself off after <= 10 s |
@@ -138,6 +152,11 @@ Zones (both modules; the middle board is shared by the two arms, see [lab-state.
 | `zone_clear` | `zone` | A L | a person checked the bench: no arm is in the zone |
 
 `go_to_point` to a point inside a zone answers 409 unless the arm holds that zone.
+
+Right-board chip/stamp moves within the same area use operator-confirmed local Z30: finish a vertical
+adjustment at the starting XY (up or down), traverse at Z30, then descend. Source/target approach heights
+remain minimum clearances. Cross-area moves continue to use the Z140 ring; stage/holder approaches are
+unchanged. The five stamp-slot XYZ values remain sketches, not measurements.
 
 Exfoliation only: `apply_tape` (M), `peel_tape {speed}` (M, 50 to 500 mm/min), `advance_tape {deg}`
 (M, real-mode cap 10 deg before L3), `gantry_power {on}`.

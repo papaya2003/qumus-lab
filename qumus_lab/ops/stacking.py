@@ -211,7 +211,7 @@ def place_chip_on_transfer_stage(ctx: ActionContext, p: dict) -> dict:
     safe_z = _slot_safe_z(pt)
     _device_point(ctx, STAGE, "load")
     measured = c.slot_angle(pt)
-    c.move_point(ctx, ARM, name, z=safe_z)                           # G0 X Y Z30 F5000
+    c.route_to(ctx, ARM, name, stop_above=True)
     c.move_point(ctx, ARM, name, z=float(pt["xyz"][2]) + RIGHT_PICK_ABOVE_SLOT_MM)  # G0 Z15 F5000
     c.pick_item(ctx, ARM)
     c.move_point(ctx, ARM, name, z=safe_z)                           # G0 Z30 F5000
@@ -221,7 +221,7 @@ def place_chip_on_transfer_stage(ctx: ActionContext, p: dict) -> dict:
     else:
         angle = 0.0 if measured is None else measured
     c.rotate(ctx, ARM, angle)
-    c.move_point(ctx, ARM, "stage_chip")                             # G0 X{sx-10} Y{sy} Z132 F5000 (v1 place z)
+    c.route_to(ctx, ARM, "stage_chip")
     c.place_item(ctx, ARM)
     c.move_point(ctx, ARM, "stage_chip", z=float(ctx.gate.point(ARM, "stage_chip")["approach_z"]),
                  feed=c.SLOW_F)                                       # G0 Z140 F1000
@@ -244,12 +244,12 @@ def store_chip(ctx: ActionContext, p: dict) -> dict:
     _device_point(ctx, STAGE, "load")
     ctx.device(STAGE_VACUUM, ("switch",)).set(False)
     c.park(ctx, ARM)
-    c.move_point(ctx, ARM, "stage_chip", z=float(spt["approach_z"]))         # G0 X{sx-10} Y{sy} Z140 F5000
+    c.route_to(ctx, ARM, "stage_chip", stop_above=True)
     c.move_point(ctx, ARM, "stage_chip", feed=c.SLOW_F)                      # G0 Z130 F1000
     c.pick_item(ctx, ARM)
     c.park(ctx, ARM)
     safe_z = _slot_safe_z(ctx.gate.check_point(ARM, name))
-    c.move_point(ctx, ARM, name, z=safe_z)                                   # G0 X Y Z30 F5000
+    c.route_to(ctx, ARM, name, stop_above=True)
     c.rotate(ctx, ARM, -angle)
     c.move_point(ctx, ARM, name)                                             # G0 Z14 F5000
     c.place_item(ctx, ARM)
@@ -270,14 +270,13 @@ def load_stamp(ctx: ActionContext, p: dict) -> dict:
     _device_point(ctx, STAMP, "load")
     ctx.device(STAMP_VACUUM, ("switch",)).set(True)
     measured = c.slot_angle(pt, "holder_nozzle_deg")
-    c.move_point(ctx, ARM, name, z=float(pt.get("approach_z", 150)))         # G0 X254 Y190 Z150 F5000
+    c.route_to(ctx, ARM, name, stop_above=True)
     c.move_point(ctx, ARM, name)                                             # G0 Z16 F5000
     c.pick_item(ctx, ARM)
-    c.move_point(ctx, ARM, name, z=float(pt.get("approach_z", 150)))         # G0 Z150 F5000
-    c.move_point(ctx, ARM, "stamp_via")                                      # G0 X200 Y275 Z150 F5000
-    c.rotate(ctx, ARM, STAMP_NOZZLE_DEG if measured is None else measured)
+    c.move_point(ctx, ARM, name, z=_slot_safe_z(pt))  # clear the board before retracting to the ring
+    c.route_to(ctx, ARM, "stamp_holder", stop_above=True,
+               at_ring={"park": lambda: c.rotate(ctx, ARM, STAMP_NOZZLE_DEG if measured is None else measured)})
     sp = ctx.gate.check_point(ARM, "stamp_holder")
-    c.move_point(ctx, ARM, "stamp_holder", z=float(sp["approach_z"]))        # G0 X42 Y275 Z150 F5000
     c.move_point(ctx, ARM, "stamp_holder")                                   # G0 Z134 F5000
     c.place_item(ctx, ARM)
     c.move_point(ctx, ARM, "stamp_holder", z=float(sp["approach_z"]))        # G0 Z150 F5000
@@ -326,13 +325,13 @@ def recycle_stamp(ctx: ActionContext, p: dict) -> dict:
     stamp = _stamp_sample(ctx)
     _device_point(ctx, STAMP, "load")
     rp = ctx.gate.check_point(ARM, "stamp_holder")                            # v1 picked at Y276
-    c.move_point(ctx, ARM, "stamp_holder", z=float(rp["approach_z"]))
+    c.route_to(ctx, ARM, "stamp_holder", stop_above=True)
     c.move_point(ctx, ARM, "stamp_holder")
     c.pick_item(ctx, ARM)
     ctx.device(STAMP_VACUUM, ("switch",)).set(False)
     c.move_point(ctx, ARM, "stamp_holder", z=float(rp["approach_z"]))
     bp = ctx.gate.check_point(ARM, "stamp_bin")
-    c.move_point(ctx, ARM, "stamp_bin", z=float(bp["approach_z"]))
+    c.route_to(ctx, ARM, "stamp_bin", stop_above=True)
     c.move_point(ctx, ARM, "stamp_bin")
     c.place_item(ctx, ARM)
     c.move_point(ctx, ARM, "stamp_bin", z=float(bp["approach_z"]))
