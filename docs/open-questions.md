@@ -92,6 +92,16 @@ Found in the 11-08 safety self-review and not changed (see `tests/test_fault_inj
 
 ## L4-L6 (11-10, demo only)
 
+- **Rotary-module internal communication (2026-12-04).** The controller can report internal UART
+  timeouts and a front-module command failure during nozzle setup/rotation. A normal XYZ query does
+  not verify the rotary link or restore the pump tool frame. The driver now treats rotary firmware
+  errors as outcome unknown, invalidates cached coordinates/counters and retains a fault lock.
+  Local read-only diagnostics report the selected module and controller firmware; rotary firmware
+  is queried only after initialization was observed in the same connection. The manufacturer source
+  initializes the UART in module selection/M2100, not M2103, so a saved ROTARY setting is insufficient
+  to justify that query after reconnecting. Physical cause and controlled recovery remain open;
+  fake-serial tests cannot establish cable integrity, power or servo health.
+
 - **Arm completion readback (2026-12-04).** Event history showed a right-arm 15-degree nozzle turn
   reported `ok`, followed by a disconnected arm with `M114 gave no position`; subsequent Read commands
   were refused without querying the port. The completion helper had swallowed the final read failure.

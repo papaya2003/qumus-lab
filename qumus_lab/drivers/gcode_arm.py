@@ -18,7 +18,7 @@ import re
 import time
 
 from ..transport.serial_port import PortSpec
-from .base import Device, FirmwareError, NoReply, OutcomeUnknown, Refused, fmt_num
+from .base import Device, FirmwareError, Interrupted, NoReply, OutcomeUnknown, Refused, fmt_num
 
 OK_RE = re.compile(r"\bok\b", re.IGNORECASE)
 ERR_RE = re.compile(r"(?:^|[\r\n])(?:error|alarm|unknown command|!!)|beyond limit", re.IGNORECASE)
@@ -28,6 +28,9 @@ ERR_RE = re.compile(r"(?:^|[\r\n])(?:error|alarm|unknown command|!!)|beyond limi
 LIMIT_RE = re.compile(r"beyond limit", re.IGNORECASE)
 POSE_RE = re.compile(r"X:([\-\d\.]+)\s+Y:([\-\d\.]+)\s+Z:([\-\d\.]+)")
 BOOT_RE = re.compile(r"start|marlin|grbl", re.IGNORECASE)
+MODULE_RE = re.compile(r"the current module (?:is|maybe) ([^\r\n!]+)", re.IGNORECASE)
+ROTARY_VERSION_RE = re.compile(r"Rotary Firmware (V\d+\.\d+\.\d+|Read Failed)", re.IGNORECASE)
+FIRMWARE_RE = re.compile(r"FIRMWARE_NAME:([^\r\n]+)", re.IGNORECASE)
 NO_OK_PREFIXES = ("M888",)  # v1 robot_arm_controller.py:15
 
 
@@ -48,8 +51,9 @@ class GcodeArm(Device):
         self.pose: dict[str, float | None] = {"x": None, "y": None, "z": None}
         # The nozzle turns BY an angle (v1 M2101 R is relative) and cannot be read back, so the driver only counts:
         # degrees turned since connecting, and since the last pick (suction on) - the slot angle being measured.
-        self.nozzle_turned_deg = 0.0
-        self.nozzle_since_pick_deg = 0.0
+        self.nozzle_turned_deg: float | None = 0.0
+        self.nozzle_since_pick_deg: float | None = 0.0
+        self._rotary_query_ready = False
         self.vacuum_on: bool | None = None
         self.pose_trusted = False
         self.boot_banner = ""
@@ -63,6 +67,7 @@ class GcodeArm(Device):
             self.pose = dict.fromkeys("xyz")
             self.vacuum_on = None
             self._modes_sent = False
+            self._rotary_query_ready = False
             self.nozzle_turned_deg = self.nozzle_since_pick_deg = 0.0
             try:
                 self.ser = self.factory.open(self.spec)
@@ -85,6 +90,7 @@ class GcodeArm(Device):
         with self._lock:
             port, self.ser = self.ser, None
             self.connected = self.pose_trusted = False
+            self._rotary_query_ready = False
             try:
                 if port is not None:
                     port.close()
@@ -199,6 +205,59 @@ class GcodeArm(Device):
                 "vacuum_on": self.vacuum_on, "pose_trusted": self.pose_trusted,
                 "moving": self.moving}
 
+    def _diagnostic_query(self, cmd: str, pattern: re.Pattern, timeout_s: float, *,
+                          wait_ok: bool = False) -> tuple[str, str]:
+        """Read a fixed diagnostic reply; a stray acknowledgement is not the requested data."""
+        self.require_connected()
+        try:
+            self._write_line(cmd)
+            deadline = time.monotonic() + timeout_s
+            received = ""
+            while time.monotonic() < deadline:
+                if self.ser.in_waiting:
+                    received += self.ser.read(self.ser.in_waiting).decode(errors="ignore")
+                    if len(received) > 4096:
+                        raise NoReply(f"{self.id}: {cmd} diagnostic reply exceeded 4096 bytes")
+                    if ERR_RE.search(received):
+                        raise FirmwareError(f"{self.id}: {cmd}: {received[:480].strip()}")
+                    # Wait for the complete line, including when the text arrives in fragments.
+                    complete = received[:received.rfind("\n") + 1]
+                    match = pattern.search(complete)
+                    # M115/M2103 acknowledge after the data. Consume that acknowledgement so
+                    # it cannot be mistaken for the next command's completion. M888 has none.
+                    if match and (not wait_ok or re.search(r"(?im)^ok\b", complete[match.end():])):
+                        return match.group(1).strip(), received[:480].strip()
+                else:
+                    time.sleep(0.005)
+            raise NoReply(f"{self.id}: {cmd} gave no diagnostic data; received {received[:480]!r}; not retried")
+        except OSError as exc:
+            self._link_failed(exc)
+            raise NoReply(f"{self.id}: diagnostic connection failed; not retried ({exc})") from exc
+
+    def read_rotary_status(self) -> dict:
+        """Query module and rotary firmware only; never select a module or initialize the servo.
+
+        Manufacturer protocol: manual.rotrics.com/get-start/rotary-module (M2103),
+        Marlin_For_DexArm: Marlin/src/gcode/control/M_dexarm.cpp (M888 without P).
+        M2103 reads the servo register without initializing its UART. Query it only after
+        this connection observed initialization, with ROTARY still selected. Saved module
+        selection alone does not prove the UART was initialized after a controller reset.
+        """
+        with self._lock:
+            if self.moving:
+                raise Refused(f"{self.id}: cannot diagnose while moving")
+            module, _ = self._diagnostic_query("M888", MODULE_RE, self.reply_timeout_s)
+            firmware, _ = self._diagnostic_query("M115", FIRMWARE_RE, self.reply_timeout_s, wait_ok=True)
+            out = {"module": module.upper(), "controller_firmware": firmware, "rotary_firmware": None}
+            if module.upper() != "ROTARY" or not self._rotary_query_ready:
+                return {**out, "rotary_query": "skipped: rotary UART initialization not established in this "
+                        "connection or current module is not ROTARY; no initialization or module change sent"}
+            # Manufacturer M2103 can spend two seconds waiting for its internal UART, then 100 ms.
+            version, reply = self._diagnostic_query("M2103", ROTARY_VERSION_RE, self.reply_timeout_s + 0.5, wait_ok=True)
+            if version.lower() == "read failed":
+                raise NoReply(f"{self.id}: ROTARY module firmware query failed; received {reply!r}; not retried")
+            return {**out, "rotary_firmware": version, "rotary_query": "ok"}
+
     # --- generic operations ---------------------------------------------
     def _ensure_modes(self) -> None:
         if not self._modes_sent:
@@ -284,13 +343,37 @@ class GcodeArm(Device):
         (bench, 2026-11-14: a chip carried from the stage to a slot landed off target and, on suction off, the
         arm first slid to the right XY and then released; each P2<->P6 switch costs ~1 s of motion). Switching
         back to the pump right after the turn keeps every move in the suction-nozzle frame."""
-        self.send("M888 P6")
-        self.send("M2100")
-        self.send(f"M2101 R{int(deg)}")
-        self.nozzle_turned_deg += int(deg)
-        self.nozzle_since_pick_deg += int(deg)
-        self.send("M888 P2")
-        self.finish_moves(expected_s=2.0)  # wait for the module switch to settle, then read the pose
+        with self._lock:
+            if self.nozzle_turned_deg is None or self.nozzle_since_pick_deg is None:
+                raise Refused(f"{self.id}: nozzle state unknown; inspect and reconnect before another turn")
+            self.check_not_stopped()
+            self.moving = True
+            try:
+                try:
+                    self.send("M888 P6")
+                    self.check_not_stopped()
+                    self.send("M2100")
+                    self._rotary_query_ready = True
+                    self.check_not_stopped()
+                    self.send(f"M2101 R{int(deg)}")
+                    self.nozzle_turned_deg += int(deg)
+                    self.nozzle_since_pick_deg += int(deg)
+                    self.check_not_stopped()
+                    self.send("M888 P2")
+                    self.finish_moves(expected_s=2.0)  # wait for the module switch, then read the pose
+                except (FirmwareError, OutcomeUnknown, Interrupted) as exc:
+                    if "send font model cmd fail" in str(exc).lower() and self.connected:
+                        self._rotary_query_ready = True  # known firmware path entered its initialized UART
+                    # Module selection itself queues XYZ motion. Never switch back in an error handler.
+                    self.pose = dict.fromkeys("xyz")
+                    self.pose_trusted = False
+                    self.last_read_unix = None
+                    self.nozzle_turned_deg = self.nozzle_since_pick_deg = None
+                    self.last_error = str(exc)
+                    raise OutcomeUnknown(f"{self.id}: rotary/module state uncertain; do not repeat the turn "
+                                         f"or move XYZ; no automatic module restoration ({exc})") from exc
+            finally:
+                self.moving = False
 
     def stop(self) -> bool | None:
         if not self.connected:

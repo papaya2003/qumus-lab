@@ -43,6 +43,11 @@ def reconnect_arm(ctx: ActionContext, p: dict) -> dict:
     return ctx.module.devices[p["device"]].reconnect()
 
 
+def arm_diagnostics(ctx: ActionContext, p: dict) -> dict:
+    ctx.check()
+    return ctx.device(p["device"], ("arm",)).read_rotary_status()
+
+
 def home_query(ctx: ActionContext, p: dict) -> dict:
     """Query only: which devices know their position. Never moves or homes anything."""
     out = {}
@@ -442,6 +447,12 @@ def register_common(m: Module) -> None:
                  description="Move one axis to a typed position (mm; focus: um). No distance cap for arm, stage, gantry, "
                              "stamp rail; stamp x/y 1 mm, focus 500 um; stamp z and arm z down keep the jog cap."))
     if of(("arm",)):
+        m.add(Action("arm_diagnostics", arm_diagnostics,
+                     {"device": {"type": "string", "enum": of(("arm",))}}, ("device",),
+                     local_only=True, any_client=True, allowed_when_locked=True,
+                     description="Read current tool module and controller firmware; rotary firmware only after "
+                                 "UART initialization was observed in this connection. No module selection, "
+                                 "initialization, movement, reconnection, retry or fault unlock."))
         m.add(Action("reconnect_arm", reconnect_arm,
                      {"device": {"type": "string", "enum": of(("arm",))},
                       "confirmed_stopped": {"type": "boolean"}}, ("device", "confirmed_stopped"),

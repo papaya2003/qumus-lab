@@ -99,6 +99,15 @@ M400 acknowledged completion, the action reports a readback failure instead of s
 move/turn. Inspect the instrument and use the read-only recovery button. Query errors include a bounded
 summary of received lines (or "no bytes") to distinguish an empty response from an unexpected format.
 
+For rotary-module communication faults, local-only `arm_diagnostics {device}` reads the current
+tool module (`M888` without parameters) and controller firmware (`M115`). It queries rotary firmware
+(`M2103`) only if this connection observed rotary initialization and the current module is still
+ROTARY; otherwise it reports the query as skipped. Saved module selection alone does not prove the
+rotary UART was initialized after a reset. Diagnostics never initializes, selects a module, turns the
+nozzle, changes suction, reconnects or clears a fault lock. Rotary setup/turn failures invalidate the
+cached pose and nozzle counters and lock the module as outcome unknown. Do not automatically restore
+the pump module: module selection can itself move XYZ. Readback does not verify the pump tool frame.
+
 ## Remote work
 
 - **Watch** from another computer on the university network or VPN: the launcher also serves a

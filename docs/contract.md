@@ -98,6 +98,12 @@ readback failure, not `ok`, with an explicit instruction not to repeat the motio
 cached XYZ are invalidated. A leading `ok` without XYZ is not accepted as a position reply; query failures
 include a bounded received-line summary. Read-only recovery never replays the move or turn.
 
+Rotary setup/turn firmware failures leave the tool frame and physical outcome uncertain, including
+XYZ motion queued by module selection. The driver invalidates XYZ and nozzle counters and raises
+outcome unknown, retaining the existing service lock behavior. It never restores a module in an error
+handler. An acknowledged completion followed only by a missing position query retains the separate
+readback-failure behavior above.
+
 | Status | When |
 | --- | --- |
 | 400 | bad JSON, unknown action, missing or out-of-range parameter, a SafetyGate cap |
@@ -123,6 +129,7 @@ Both modules:
 | --- | --- | --- | --- |
 | `read_all` | | A | query every device once |
 | `read` | `device` | A | query one device |
+| `arm_diagnostics` | `device` | A L | serialized, read-only module (`M888` without P) and controller firmware (`M115`) queries. Rotary firmware (`M2103`) is queried only when this connection observed UART initialization and the current module is ROTARY; otherwise skipped. No initialization, module selection, movement, suction change, reconnect, retry or unlock. Available while locked; retains the lock. |
 | `reconnect_arm` | `device, confirmed_stopped: true` | A L | after the operator confirms motors re-enabled, arm stationary and sample secured: close/reopen one arm port and query M114 only. Serialized with other module work; refuses while busy/moving. Available while locked, but never clears the lock, homes, enables motors or retries motion. Reset/untrusted poses fail recovery and leave coordinates unknown. |
 | `home_query` | | A | which devices know their position (never homes) |
 | `capture` | `camera` | A | one picture, returns `image_id` |
