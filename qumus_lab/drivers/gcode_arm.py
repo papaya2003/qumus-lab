@@ -142,8 +142,8 @@ class GcodeArm(Device):
 
     def send(self, cmd: str, *, actuating: bool = True, timeout_s: float | None = None) -> str:
         """Send one G-code line and wait for ``ok`` (unless it is an M888 line)."""
-        self.require_connected()
         with self._lock:
+            self.require_connected()
             if cmd.split(" ", 1)[0].upper() in ("G0", "G1", "G2", "G3", "G28"):
                 self.check_not_stopped()
             try:
@@ -162,25 +162,30 @@ class GcodeArm(Device):
 
     # --- reads ---------------------------------------------------------
     def read(self) -> dict:
-        self.require_connected()
         with self._lock:
+            self.require_connected()
             try:
                 self.ser.reset_input_buffer()
                 self.ser.write(b"M114\r\n")
                 deadline = time.monotonic() + self.reply_timeout_s
                 got = None
+                received = []
                 while time.monotonic() < deadline:
                     if self.ser.in_waiting:
                         line = self.ser.readline().decode(errors="ignore").strip()
+                        if len(received) < 3:
+                            received.append(line[:160])
                         m = POSE_RE.search(line)
                         if m:
                             got = tuple(float(g) for g in m.groups())
-                        if OK_RE.search(line):
+                        # A delayed acknowledgement from the previous command is not an XYZ reply.
+                        if got is not None and OK_RE.search(line):
                             break
                     else:
                         time.sleep(0.005)
                 if got is None:
-                    raise NoReply(f"{self.id}: M114 gave no position")
+                    detail = repr(" | ".join(received)) if received else "no bytes"
+                    raise NoReply(f"{self.id}: M114 gave no position; received {detail}")
             except (OSError, NoReply) as exc:
                 self._link_failed(exc)
                 raise NoReply(f"{self.id}: position query failed; reconnect after checking the arm ({exc})") from exc
@@ -244,8 +249,9 @@ class GcodeArm(Device):
         self.send("M400", timeout_s=budget)
         try:
             self.read()
-        except NoReply:
-            pass
+        except NoReply as exc:
+            raise NoReply(f"{self.id}: completion acknowledged by M400, but final position read failed; "
+                          f"do not repeat motion ({exc})") from exc
         return self.snapshot()
 
     def dwell(self, ms: int) -> None:

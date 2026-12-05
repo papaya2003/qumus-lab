@@ -94,6 +94,10 @@ clears old typed targets and the selected named destination. It sends no motor-e
 movement command, and does not retry an earlier command. Existing fault locks remain: after inspecting
 the instrument, use **Unlock** separately. Recovery failures or a detected controller reset leave the
 pose unknown and require a bench check; this is not automatic calibration or physical-position verification.
+The ordinary read button does not reopen a disconnected arm port. If a final position query fails after
+M400 acknowledged completion, the action reports a readback failure instead of success: do not repeat the
+move/turn. Inspect the instrument and use the read-only recovery button. Query errors include a bounded
+summary of received lines (or "no bytes") to distinguish an empty response from an unexpected format.
 
 ## Remote work
 

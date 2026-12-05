@@ -92,6 +92,14 @@ Found in the 11-08 safety self-review and not changed (see `tests/test_fault_inj
 
 ## L4-L6 (11-10, demo only)
 
+- **Arm completion readback (2026-12-04).** Event history showed a right-arm 15-degree nozzle turn
+  reported `ok`, followed by a disconnected arm with `M114 gave no position`; subsequent Read commands
+  were refused without querying the port. The completion helper had swallowed the final read failure.
+  It now reports the readback failure and warns not to repeat the motion. A parser regression also
+  reproduces an early `ok` arriving before XYZ: the reader now waits for position data, without retrying
+  the query. Errors include bounded raw reply lines. This synthetic case does not establish the cause
+  of the bench's missing reply; distinguishing USB/firmware silence from reply framing remains open.
+
 - **Right-board stamp transfers (2026-12-04).** The operator reported that stamp 5 to stamp 4 requested
   (216.5, 35, 150), which firmware refused. The operator confirmed Z30 clears the stamps and fixtures.
   All five stamp approaches now use Z30, like the chip slots. A same-board move first settles vertically

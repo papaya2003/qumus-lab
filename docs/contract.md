@@ -93,6 +93,11 @@ refusal comes back at once.
 
 ## Errors
 
+An arm may acknowledge motion completion (M400) but fail its final M114 position query. This reports a
+readback failure, not `ok`, with an explicit instruction not to repeat the motion. The failed link and
+cached XYZ are invalidated. A leading `ok` without XYZ is not accepted as a position reply; query failures
+include a bounded received-line summary. Read-only recovery never replays the move or turn.
+
 | Status | When |
 | --- | --- |
 | 400 | bad JSON, unknown action, missing or out-of-range parameter, a SafetyGate cap |
