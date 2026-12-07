@@ -22,7 +22,10 @@ class Clock:
         self.speed = float(speed)
 
     def now(self) -> float:
-        return time.monotonic() * self.speed
+        # perf_counter, not monotonic: before Python 3.13, time.monotonic() on Windows ticks only every ~16 ms,
+        # so a fast simulated move could still look unfinished when its M400 "ok" arrived (M114 then read
+        # X29.92 instead of X30 on the lab PC). perf_counter has sub-microsecond resolution on every platform.
+        return time.perf_counter() * self.speed
 
 
 class LinearMotion:
